@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0b0b0b">
+  <title>Mi peña · Peña Valencianista de Muro</title>
+  <link rel="manifest" href="mipena.webmanifest">
+  <link rel="icon" href="icono-192.png">
+  <link rel="apple-touch-icon" href="icono-192.png">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #f4f4f2; color: #111; font-size: 16px; }
+    header { background: #0b0b0b; color: #fff; border-bottom: 4px solid #ee7f00; padding: 16px; display: flex; align-items: center; gap: 14px; }
+    header img { width: 48px; height: 48px; }
+    header h1 { margin: 0; font-size: 18px; line-height: 1.2; }
+    header small { color: #ee7f00; font-weight: 700; letter-spacing: .08em; font-size: 12px; }
+    main { max-width: 640px; margin: 0 auto; padding: 14px 14px 40px; }
+    .caja, .tarjeta { background: #fff; border: 1px solid #e3e3e3; border-radius: 14px; padding: 16px; margin-bottom: 12px; }
+    h2 { font-size: 18px; margin: 0 0 8px; }
+    label { display: block; font-weight: 600; font-size: 14px; margin: 12px 0 5px; }
+    label small { font-weight: 400; color: #6b6b6b; }
+    input, textarea, select { width: 100%; padding: 12px; font: inherit; border: 1px solid #cfcfcf; border-radius: 10px; background: #fffdf8; }
+    input:focus, textarea:focus, select:focus { outline: 2px solid #ee7f00; border-color: #ee7f00; }
+    .ok { color: #1e7d3c; font-size: 13px; } .mal { color: #b3261e; font-size: 13px; }
+    .texto { font-size: 13.5px; line-height: 1.55; color: #333; background: #fafafa; border: 1px solid #eee; border-radius: 10px; padding: 12px; }
+    .dato { background: #fde8d0; border-radius: 10px; padding: 12px; font-size: 15px; margin: 8px 0; }
+    .firma-env { border: 2px dashed #ee7f00; border-radius: 12px; background: #fff; position: relative; touch-action: none; }
+    canvas { display: block; width: 100%; height: 180px; }
+    .firma-env .ayuda { position: absolute; inset: 0; display: grid; place-items: center; color: #aaa; pointer-events: none; }
+    .check { display: flex; gap: 10px; align-items: flex-start; font-weight: 500; margin-top: 14px; }
+    .check input { width: 22px; height: 22px; flex: none; accent-color: #ee7f00; }
+    .btn { font: inherit; border: 0; border-radius: 12px; padding: 15px 18px; cursor: pointer; font-weight: 700; }
+    .principal { width: 100%; background: #ee7f00; color: #fff; font-size: 17px; margin-top: 14px; }
+    .rojo { background: #b3261e !important; }
+    .principal:disabled { opacity: .6; }
+    .volver { background: none; border: 0; color: #ee7f00; font: inherit; font-weight: 700; cursor: pointer; padding: 0 0 10px; }
+    .borrar { background: #eee; color: #333; padding: 8px 12px; margin-top: 8px; border: 0; border-radius: 10px; font: inherit; font-size: 14px; }
+    .error { background: #fbdcd9; color: #b3261e; border-radius: 10px; padding: 12px; margin-top: 12px; display: none; }
+    .aviso { background: #fff0c2; color: #8a5a00; border-radius: 10px; padding: 12px; margin-bottom: 12px; font-size: 14px; }
+    .hecho { text-align: center; padding: 34px 16px; }
+    .hecho div.ico { font-size: 56px; }
+    .et { font-size: 13px; color: #666; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .grande { font-size: 24px; font-weight: 700; margin: 4px 0; }
+    .medio { font-size: 16px; font-weight: 700; margin-top: 4px; }
+    .peq { font-size: 13.5px; color: #555; margin-top: 2px; }
+    .chip { font-size: 12.5px; font-weight: 700; padding: 3px 10px; border-radius: 20px; white-space: nowrap; }
+    .c-ok { background: #d9f2e1; color: #1e7d3c; } .c-pend { background: #fff0c2; color: #8a5a00; } .c-mal { background: #fbdcd9; color: #b3261e; } .c-gris { background: #eee; color: #555; }
+    .enlace { background: none; border: 0; padding: 0; color: #ee7f00; font: inherit; font-weight: 700; cursor: pointer; font-size: 14px; margin-top: 8px; }
+    .gest { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+    .gest button { background: #fff; border: 1px solid #e3e3e3; border-radius: 12px; padding: 12px 6px; font: inherit; font-size: 13px; cursor: pointer; color: #111; }
+    .gest button span { display: block; font-size: 24px; margin-bottom: 2px; }
+    .gest button[disabled] { opacity: .5; }
+    .titulo-sec { font-size: 12.5px; color: #777; font-weight: 700; margin: 18px 2px 8px; text-transform: uppercase; letter-spacing: .06em; }
+    .noticia { display: block; padding: 9px 0; border-top: 1px solid #eee; color: inherit; text-decoration: none; font-size: 14px; }
+    .noticia:first-child { border-top: 0; }
+    .noticia small { display: block; color: #888; font-size: 12px; }
+    .salir { display: block; margin: 22px auto 0; background: none; border: 0; color: #888; font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
+    .lista { margin: 8px 0 0; padding-left: 20px; font-size: 14px; line-height: 1.6; }
+    .oculto { display: none !important; }
+    #justificante { display: none; }
+    @media print { body > *:not(#justificante) { display: none !important; } #justificante { display: block !important; font-family: Arial, sans-serif; } }
+  </style>
+</head>
+<body>
+<header><img src="escudo.png" alt=""><div><h1 id="t-pena">Peña Valencianista de Muro</h1><small>MI PEÑA</small></div></header>
+<main>
+  <div id="cargando" class="caja">Cargando…</div>
+
+  <!-- Entrada -->
+  <section id="entrar" class="oculto">
+    <div class="caja">
+      <h2>Entra en tu página de socio</h2>
+      <p style="margin:0;color:#555;font-size:14.5px">Solo la primera vez. Después tu móvil te recordará.</p>
+      <label for="e-apellido">Tu primer apellido</label><input id="e-apellido" autocomplete="family-name" placeholder="Ej.: García">
+      <div id="bloque-nombre" class="oculto"><label for="e-nombre">Tu nombre <small>(hay varios socios con ese apellido)</small></label><input id="e-nombre" autocomplete="given-name"></div>
+      <label for="e-cifras">Las 4 últimas cifras de tu cuenta <small>(donde te cobran la cuota)</small></label>
+      <input id="e-cifras" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="1234">
+      <div class="error" id="err-entrar"></div>
+      <button class="btn principal" id="b-entrar">Entrar</button>
+      <p style="font-size:12.5px;color:#777;margin:12px 0 0">¿No te deja entrar? Pídele tu enlace personal al tesorero.</p>
+    </div>
+  </section>
+
+  <!-- Teléfono (primera vez) -->
+  <section id="telefono" class="oculto">
+    <div class="caja">
+      <h2>📱 Tu móvil</h2>
+      <p style="margin:0;color:#555;font-size:14.5px">Así la peña podrá avisarte de pases, autobuses y cuotas por WhatsApp.</p>
+      <label for="t-movil">Número de móvil</label><input id="t-movil" type="tel" inputmode="tel" autocomplete="tel" placeholder="600 000 000">
+      <div class="error" id="err-telefono"></div>
+      <button class="btn principal" id="b-telefono">Guardar</button>
+      <button class="salir" id="b-saltar-tel" style="margin-top:12px">Ahora no</button>
+    </div>
+  </section>
+
+  <!-- Panel -->
+  <section id="menu" class="oculto">
+    <div class="caja" style="padding:14px 16px"><h2 id="t-hola" style="margin:0"></h2><div class="peq" id="t-resumen"></div></div>
+    <div id="t-pend" class="aviso oculto"></div>
+
+    <div class="tarjeta" id="c-cuota"></div>
+    <div class="tarjeta" id="c-pase"></div>
+    <div class="tarjeta" id="c-prox"></div>
+
+    <div class="titulo-sec">Mis gestiones</div>
+    <div class="gest">
+      <button data-ir="cuenta"><span>🏦</span>Cambiar cuenta</button>
+      <button data-ir="personas"><span>👨‍👩‍👧</span>Personas</button>
+      <button data-ir="baja" id="op-baja"><span>👋</span>Darme de baja</button>
+    </div>
+
+    <div class="titulo-sec">Noticias del Valencia</div>
+    <div class="tarjeta" id="c-noticias"></div>
+
+    <button class="salir" id="b-salir">Salir de mi página en este móvil</button>
+  </section>
+
+  <!-- Cuenta -->
+  <section id="cuenta" class="oculto">
+    <button class="volver" data-ir="menu">← Volver</button>
+    <div class="caja"><h2>🏦 Cambiar la cuenta bancaria</h2>
+      <div class="dato">Cuenta actual: <b id="t-iban"></b></div>
+      <label for="iban">IBAN nuevo *</label><input id="iban" autocomplete="off" placeholder="ES00 0000 0000 0000 0000 0000"><div id="iban-msg"></div>
+      <label for="titular">Titular de la cuenta <small>(si no eres tú)</small></label><input id="titular" autocomplete="off">
+    </div>
+    <div class="caja"><h2>Orden de domiciliación SEPA</h2><p class="texto" id="t-mandato"></p>
+      <label class="check"><input type="checkbox" id="acepta"> <span>Autorizo la domiciliación de la cuota de socio en esta nueva cuenta.</span></label>
+      <label style="margin-top:16px">Firma con el dedo *</label>
+      <div class="firma-env"><canvas id="firma"></canvas><div class="ayuda" id="firma-ayuda">Firma aquí ✍️</div></div>
+      <button type="button" class="borrar" id="borrar-firma">Borrar firma</button>
+      <label for="com-cuenta">Comentario <small>(opcional)</small></label><input id="com-cuenta">
+      <div class="error" id="err-cuenta"></div>
+      <button class="btn principal" data-enviar="cuenta">Enviar cambio de cuenta</button>
+    </div>
+  </section>
+
+  <!-- Personas -->
+  <section id="personas" class="oculto">
+    <button class="volver" data-ir="menu">← Volver</button>
+    <div class="caja"><h2>👨‍👩‍👧 Número de personas</h2>
+      <div class="dato" id="t-personas"></div>
+      <label for="n-pers">¿Cuántas personas os apuntáis? <small>(tú incluido)</small></label><select id="n-pers"></select>
+      <p id="t-total" style="font-weight:700"></p>
+      <label for="nombres">Nombres de las personas <small>(opcional, una por línea)</small></label><textarea id="nombres" rows="3"></textarea>
+      <label for="com-pers">Comentario <small>(opcional)</small></label><input id="com-pers">
+      <div class="error" id="err-personas"></div>
+      <button class="btn principal" data-enviar="personas">Enviar cambio</button>
+    </div>
+  </section>
+
+  <!-- Baja -->
+  <section id="baja" class="oculto">
+    <button class="volver" data-ir="menu">← Volver</button>
+    <div class="caja"><h2>👋 Darme de baja</h2>
+      <p>Sentimos que te vayas. Al darte de baja no se te pasará el recibo de las próximas temporadas.</p>
+      <label for="motivo">Motivo <small>(opcional)</small></label><textarea id="motivo" rows="2"></textarea>
+      <label class="check"><input type="checkbox" id="confirma-baja"> <span>Quiero darme de baja como socio de la peña.</span></label>
+      <div class="error" id="err-baja"></div>
+      <button class="btn principal rojo" data-enviar="baja">Pedir la baja</button>
+    </div>
+  </section>
+
+  <div id="hecho" class="caja hecho oculto"><div class="ico">✅</div><h2>¡Enviado!</h2><p>El tesorero lo revisará y te confirmará el cambio.</p>
+    <button class="btn principal" data-ir="menu" style="max-width:260px">Volver a mi página</button></div>
+</main>
+<div id="justificante"></div>
+<script>
+(() => {
+  const URL_FN = 'https://ejxdgyrffengmkmpuvjh.supabase.co/functions/v1/gestion';
+  const KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVqeGRneXJmZmVuZ21rbXB1dmpoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyODA0NjEsImV4cCI6MjExMTg1NjQ2MX0.m6wO0dhs46PGZoP1Ho21FmxE-enRTH2XTrC2AMUcwIQ';
+  const $ = (q) => document.querySelector(q);
+  const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const eur = (n) => Number(n || 0).toFixed(2).replace('.', ',') + ' €';
+  const guardado = { leer() { try { return localStorage.getItem('mipena_token') || ''; } catch { return ''; } }, poner(t) { try { localStorage.setItem('mipena_token', t); } catch { /* nada */ } }, quitar() { try { localStorage.removeItem('mipena_token'); } catch { /* nada */ } } };
+  let token = (location.hash.slice(1) || '').trim();
+  if (token) { guardado.poner(token); history.replaceState(null, '', location.pathname); } else token = guardado.leer();
+  const llamar = (body) => fetch(URL_FN, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY, Authorization: 'Bearer ' + KEY }, body: JSON.stringify({ token, ...body }) }).then((r) => r.json());
+  const TXT = { cuenta: 'cambio de cuenta', personas: 'cambio de personas', baja: 'baja' };
+  const sinHora = (f) => /T00:00:00/.test(f);
+  const fechaP = (f) => { const d = new Date(f); const s = d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }); return (s[0].toUpperCase() + s.slice(1)) + (sinHora(f) ? ' · hora por confirmar' : ' · ' + d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })); };
+  let info = null;
+
+  const secciones = ['entrar', 'telefono', 'menu', 'cuenta', 'personas', 'baja', 'hecho'];
+  function ir(id) { $('#cargando').classList.add('oculto'); secciones.forEach((s) => $('#' + s).classList.toggle('oculto', s !== id)); window.scrollTo(0, 0); if (id === 'cuenta') ajustar(); }
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-ir]'); if (b && !b.disabled) ir(b.dataset.ir); });
+
+  // ---------- entrada
+  async function entrar() {
+    const err = $('#err-entrar'); err.style.display = 'none';
+    const b = $('#b-entrar'); b.disabled = true; b.textContent = 'Comprobando…';
+    try {
+      const r = await fetch(URL_FN, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY, Authorization: 'Bearer ' + KEY },
+        body: JSON.stringify({ accion: 'entrar', apellido: $('#e-apellido').value, cifras: $('#e-cifras').value, nombre: $('#e-nombre').value }) }).then((x) => x.json());
+      if (r.necesitaNombre) { $('#bloque-nombre').classList.remove('oculto'); $('#e-nombre').focus(); throw new Error('Hay varios socios con esos datos. Escribe también tu nombre.'); }
+      if (r.error) throw new Error(r.error);
+      token = r.token; guardado.poner(token); await cargar();
+    } catch (x) { err.textContent = x.message; err.style.display = 'block'; }
+    b.disabled = false; b.textContent = 'Entrar';
+  }
+  $('#b-entrar').addEventListener('click', entrar);
+  $('#e-cifras').addEventListener('keydown', (e) => { if (e.key === 'Enter') entrar(); });
+  $('#b-salir').addEventListener('click', () => { guardado.quitar(); token = ''; ir('entrar'); });
+
+  // ---------- teléfono
+  $('#b-telefono').addEventListener('click', async () => {
+    const err = $('#err-telefono'); err.style.display = 'none';
+    const r = await llamar({ accion: 'telefono', telefono: $('#t-movil').value });
+    if (r.error) { err.textContent = r.error; err.style.display = 'block'; return; }
+    info.tieneTelefono = true; ir('menu');
+  });
+  $('#b-saltar-tel').addEventListener('click', () => { try { sessionStorage.setItem('sin_tel', '1'); } catch { /* nada */ } ir('menu'); });
+
+  // ---------- IBAN
+  const limpiar = (t) => String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  function ibanValido(t) {
+    const s = limpiar(t);
+    if (s.length < 15 || s.length > 34 || !/^[A-Z]{2}\d{2}[A-Z0-9]+$/.test(s)) return false;
+    if (s.startsWith('ES') && s.length !== 24) return false;
+    const r = s.slice(4) + s.slice(0, 4); let resto = 0;
+    for (const c of r) { const v = /[A-Z]/.test(c) ? String(c.charCodeAt(0) - 55) : c; for (const d of v) resto = (resto * 10 + Number(d)) % 97; }
+    return resto === 1;
+  }
+  $('#iban').addEventListener('input', (e) => {
+    const s = limpiar(e.target.value);
+    e.target.value = s.replace(/(.{4})/g, '$1 ').trim();
+    $('#iban-msg').innerHTML = !s ? '' : s.startsWith('ES') && s.length < 24 ? `<span class="mal">Faltan ${24 - s.length} caracteres</span>`
+      : ibanValido(s) ? '<span class="ok">✓ IBAN correcto</span>' : '<span class="mal">✗ El IBAN no es correcto, revísalo</span>';
+  });
+
+  // ---------- firma
+  const cv = $('#firma'), ctx = cv.getContext('2d');
+  let dib = false, trazos = 0;
+  function ajustar() {
+    const r = cv.getBoundingClientRect(); if (!r.width) return;
+    const d = window.devicePixelRatio || 1;
+    cv.width = r.width * d; cv.height = r.height * d; ctx.scale(d, d);
+    ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#0b2a6b'; trazos = 0; $('#firma-ayuda').style.display = '';
+  }
+  const pos = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  cv.addEventListener('pointerdown', (e) => { dib = true; cv.setPointerCapture(e.pointerId); const [x, y] = pos(e); ctx.beginPath(); ctx.moveTo(x, y); $('#firma-ayuda').style.display = 'none'; });
+  cv.addEventListener('pointermove', (e) => { if (!dib) return; const [x, y] = pos(e); ctx.lineTo(x, y); ctx.stroke(); trazos++; });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => cv.addEventListener(ev, () => { dib = false; }));
+  $('#borrar-firma').addEventListener('click', ajustar);
+  const firmaPng = () => { const c2 = document.createElement('canvas'); c2.width = 600; c2.height = 200; const x = c2.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 600, 200); x.drawImage(cv, 0, 0, 600, 200); return c2.toDataURL('image/png'); };
+
+  // ---------- personas
+  for (let i = 1; i <= 10; i++) $('#n-pers').insertAdjacentHTML('beforeend', `<option value="${i}">${i} ${i === 1 ? 'persona' : 'personas'}</option>`);
+  $('#n-pers').addEventListener('change', () => { $('#t-total').textContent = `Cuota: ${eur(Number($('#n-pers').value) * info.precio)} por temporada`; });
+
+  // ---------- enviar gestiones
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-enviar]'); if (!b) return;
+    const tipo = b.dataset.enviar, err = $('#err-' + tipo);
+    const fallo = (t) => { err.textContent = t; err.style.display = 'block'; };
+    err.style.display = 'none';
+    let datos = { tipo };
+    if (tipo === 'cuenta') {
+      if (!ibanValido($('#iban').value)) return fallo('El IBAN no es correcto. Revísalo.');
+      if (!$('#acepta').checked) return fallo('Marca la casilla para autorizar la domiciliación.');
+      if (trazos < 15) return fallo('Falta tu firma.');
+      datos = { ...datos, iban: $('#iban').value, titular: $('#titular').value, acepta: true, firma: firmaPng(), comentario: $('#com-cuenta').value };
+    } else if (tipo === 'personas') {
+      if (Number($('#n-pers').value) === info.personas) return fallo('Es el mismo número que ya tienes.');
+      datos = { ...datos, personas: Number($('#n-pers').value), nombres: $('#nombres').value, comentario: $('#com-pers').value };
+    } else {
+      if (!$('#confirma-baja').checked) return fallo('Marca la casilla para confirmar la baja.');
+      datos = { ...datos, confirma: true, motivo: $('#motivo').value };
+    }
+    b.disabled = true; const t0 = b.textContent; b.textContent = 'Enviando…';
+    try {
+      const r = await llamar({ accion: 'enviar', ...datos });
+      if (r.error) throw new Error(r.error);
+      info.pendientes.push(tipo); pintar(); ir('hecho');
+    } catch (x) { fallo(x.message || 'No se ha podido enviar.'); }
+    b.disabled = false; b.textContent = t0;
+  });
+
+  // ---------- justificante
+  window.justificante = (temporada) => {
+    const c = info.cuotas.find((x) => x.temporada === temporada); if (!c) return;
+    $('#justificante').innerHTML = `<div style="max-width:640px;margin:30px auto;font-size:14px;line-height:1.6">
+      <h2 style="margin:0">${esc(info.pena)}</h2><p style="margin:0 0 20px;color:#555">Justificante de pago de cuota de socio</p>
+      <p>Se hace constar que <b>${esc(info.nombre)}</b>, socio nº <b>${info.num}</b>, ha abonado la cuota de la temporada <b>${esc(c.temporada)}</b>
+      por un importe de <b>${eur(c.importe)}</b> (${c.personas} persona/s).</p>
+      <p style="margin-top:30px;color:#555">Emitido el ${new Date().toLocaleDateString('es-ES')} desde la página «Mi peña».</p></div>`;
+    setTimeout(() => window.print(), 50);
+  };
+
+  function pintar() {
+    const d = info;
+    $('#t-pena').textContent = d.pena;
+    const pila = d.nombre.split(' ')[0]; $('#t-hola').textContent = `Hola, ${pila.charAt(0) + pila.slice(1).toLowerCase()} 👋`;
+    $('#t-resumen').textContent = d.activo ? `Socio nº ${d.num}${d.personas ? ' · ' + d.personas + ' persona(s)' : ''}` : `Socio nº ${d.num} · de baja`;
+    $('#t-pend').classList.toggle('oculto', !d.pendientes.length);
+    $('#t-pend').textContent = d.pendientes.length ? 'Pendiente de revisar por el tesorero: ' + [...new Set(d.pendientes)].map((x) => TXT[x]).join(', ') + '.' : '';
+    $('#op-baja').disabled = !d.activo;
+
+    // cuota
+    const est = d.estado, chip = est === 'Cobrado' ? 'c-ok">Pagada' : est === 'Devuelto' ? 'c-mal">Devuelta' : est === 'Pendiente' ? 'c-pend">Pendiente de cobro' : est === 'No paga' ? 'c-gris">No paga' : 'c-gris">Sin cuota';
+    const imp = (d.personas || 0) * d.precio;
+    $('#c-cuota').innerHTML = `<div class="et"><span>🧾 Cuota ${esc(d.temporada)}</span><span class="chip ${chip}</span></div>
+      <div class="grande">${d.personas ? eur(imp) : '—'}</div>
+      <div class="peq">${d.personas ? `${d.personas} persona(s) × ${eur(d.precio)}` : ''}${est === 'Pendiente' ? ' · se cobrará por domiciliación en tu cuenta ' + esc(d.iban.slice(-4)) : ''}</div>
+      ${est === 'Devuelto' ? `<div class="aviso" style="margin:10px 0 0">Tu recibo ha sido devuelto. Puedes pagar por Bizum al tesorero${d.ibanPena ? ' o por transferencia a <b>' + esc(d.ibanPena) + '</b>' : ''} indicando tu nombre.</div>` : ''}
+      ${est === 'Cobrado' ? `<button class="enlace" onclick="justificante('${esc(d.temporada)}')">⬇ Descargar justificante de pago</button>` : ''}
+      ${d.cuotas.filter((c) => c.temporada !== d.temporada && c.estado === 'Cobrado').slice(0, 3).map((c) => `<div class="peq">${esc(c.temporada)}: ${eur(c.importe)} pagada · <button class="enlace" style="margin:0" onclick="justificante('${esc(c.temporada)}')">justificante</button></div>`).join('')}`;
+
+    // pase
+    $('#c-pase').innerHTML = d.grupo
+      ? `<div class="et"><span>🎟 Tu pase · grupo ${d.grupo.num}</span>${d.pase ? `<span class="chip ${d.pase.pasado ? 'c-gris">Ya jugado' : 'c-ok">Esta temporada'}</span>` : ''}</div>
+        ${d.pase ? `<div class="medio">Valencia - ${esc(d.pase.rival)}</div><div class="peq">${esc(fechaP(d.pase.fecha))} · Mestalla</div>` : '<div class="peq">Tu grupo aún no tiene partido asignado esta temporada.</div>'}
+        <details style="margin-top:8px"><summary class="enlace" style="display:inline;cursor:pointer">Ver quién va en tu grupo</summary><ol class="lista">${d.grupo.personas.map((n) => `<li>${esc(n)}</li>`).join('')}</ol></details>`
+      : `<div class="et"><span>🎟 Pases</span></div><div class="peq">No te hemos encontrado en ningún grupo de pases. Si crees que es un error, díselo al tesorero.</div>`;
+
+    // próximo partido
+    const p = d.proximo;
+    $('#c-prox').innerHTML = `<div class="et"><span>🏟 Próximo partido en casa</span>${d.liga ? `<span class="chip c-gris">${d.liga.pos}º · ${d.liga.pts} pts</span>` : ''}</div>
+      ${p ? `<div class="medio">Valencia - ${esc(p.rival)}</div><div class="peq">${esc(fechaP(p.fecha))}</div>
+        <div class="peq">${p.tipo === 'venta' ? 'Partido de venta de entradas.' : p.grupo ? `Pases: grupo ${p.grupo}${d.grupo && d.grupo.num === p.grupo ? ' (¡el tuyo!)' : ''}.` : 'Grupo de pases por asignar.'}</div>
+        ${p.bus ? `<div class="dato" style="margin-bottom:0">🚌 Autobús: salida a las <b>${esc(p.bus)} h</b> desde ${esc(p.lugar || 'la Estación (Muro de Alcoy)')}</div>` : ''}`
+      : '<div class="peq">No hay partidos en casa programados.</div>'}`;
+
+    // noticias
+    $('#c-noticias').innerHTML = d.noticias.length ? d.noticias.map((n) => `<a class="noticia" href="${esc(n.enlace)}" target="_blank" rel="noopener noreferrer">${esc(n.titulo)}<small>${esc(n.fuente || '')}</small></a>`).join('') : '<div class="peq">Sin noticias ahora mismo.</div>';
+
+    // gestiones
+    $('#t-iban').textContent = d.iban || '—';
+    $('#t-mandato').textContent = d.mandato;
+    $('#t-personas').innerHTML = d.personas ? `Ahora tienes <b>${d.personas} persona(s)</b> en ${esc(d.temporada)} (${eur(imp)}).` : `Temporada ${esc(d.temporada)}: ${eur(d.precio)} por persona.`;
+    $('#n-pers').value = String(d.personas || 1); $('#t-total').textContent = `Cuota: ${eur((d.personas || 1) * d.precio)} por temporada`;
+  }
+
+  async function cargar() {
+    const d = await llamar({ accion: 'info' });
+    if (d.error) { if (d.salir) { guardado.quitar(); token = ''; } ir('entrar'); if (d.salir) { const e = $('#err-entrar'); e.textContent = d.error; e.style.display = 'block'; } return; }
+    info = d; pintar();
+    let saltado = false; try { saltado = sessionStorage.getItem('sin_tel') === '1'; } catch { /* nada */ }
+    ir(!d.tieneTelefono && !saltado ? 'telefono' : 'menu');
+  }
+  if (token) cargar().catch(() => { $('#cargando').textContent = 'No se ha podido cargar. Comprueba la conexión.'; });
+  else ir('entrar');
+})();
+</script>
+</body>
+</html>
