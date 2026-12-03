@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import {
   ESTADOS, esc, limpiarIban, ibanValido, ibanBonito, mascara, idAcreedor, eur, fecha, fechaHora, hoyIso, sello,
   xmlSepa, csv, urlWhatsapp, siguienteTemporada, nombrePila,
-} from './util.js?v=12';
+} from './util.js?v=13';
 
 const SUPABASE_URL = 'https://ejxdgyrffengmkmpuvjh.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVqeGRneXJmZmVuZ21rbXB1dmpoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyODA0NjEsImV4cCI6MjExMTg1NjQ2MX0.m6wO0dhs46PGZoP1Ho21FmxE-enRTH2XTrC2AMUcwIQ';
@@ -14,7 +14,7 @@ const S = {
   session: null, yo: null, admin: false,
   socios: [], priv: {}, temporadas: [], cuotas: [], bancos: [], config: {}, abonos: [], pins: {}, perfiles: [],
   historial: [], remesas: [], solicitudes: [],
-  temporadaVista: null, filtroSocios: 'activos', busca: '', verPin: {}, filtroEstado: 'Todos', buscaTemp: '', futbol: null, noticias: null, ajustes: {}, seleccion: new Set(), pestPartidos: 'calendario', partidosPena: [], asignaciones: [], partidoSel: null, tempPases: null, grupos: [],
+  temporadaVista: null, filtroSocios: 'activos', busca: '', verPin: {}, filtroEstado: 'Todos', buscaTemp: '', futbol: null, noticias: null, ajustes: {}, altas: [], seleccion: new Set(), pestPartidos: 'calendario', partidosPena: [], asignaciones: [], partidoSel: null, tempPases: null, grupos: [],
 };
 
 // ======================================================================= utilidades de interfaz
@@ -117,6 +117,8 @@ async function cargar() {
     for (const p of r[9].data) S.priv[p.num] = p;
     for (const p of r[10].data) S.pins[p.abono_id] = p.pin;
     S.solicitudes = r[11].data || [];
+    const al = await sb.from('solicitudes_alta').select('*').eq('estado', 'pendiente').order('creado');
+    S.altas = al.data || [];
   }
   await Promise.all([cargarPases(), cargarAjustes()]);
   pintarCabecera();
@@ -208,7 +210,7 @@ function pintarMenu(v) {
   $('#menu').innerHTML = `
     ${item('inicio', 'Inicio')}
     <div class="m-grupo">Gestión</div>
-    ${item('socios', 'Socios')}
+    ${item('socios', 'Socios', S.admin ? S.altas.length : 0)}
     ${item('temporada', 'Temporada')}
     ${item('devueltos', 'Devueltos', devs)}
     ${S.admin ? item('remesa', 'Remesa') : ''}
@@ -283,7 +285,7 @@ const DOMINIO_USUARIOS = '@pvmuro.local';
 const aCorreo = (u) => { const t = String(u || '').trim().toLowerCase(); return t.includes('@') ? t : t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9._-]/g, '') + DOMINIO_USUARIOS; };
 const verUsuario = (e) => String(e || '').endsWith(DOMINIO_USUARIOS) ? String(e).slice(0, -DOMINIO_USUARIOS.length) : e;
 // ---------- actualización automática: si hay versión nueva publicada, recarga sola
-const VERSION_APP = 12;
+const VERSION_APP = 13;
 (async () => {
   try {
     const v = Number((await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text())).trim());
@@ -558,6 +560,7 @@ VISTAS.inicio = () => {
   if (malos.length) alertas.push(`<div class="alerta roja">⚠ IBAN erróneo: ${malos.map((s) => esc(s.nombre)).join(', ')}. No entrará en la remesa hasta corregirlo.</div>`);
   if (devTodos.length) alertas.push(`<div class="alerta">↺ Hay ${devTodos.length} recibo(s) devuelto(s) sin resolver. <button class="enlace" data-ir="devueltos">Ver</button></div>`);
   if (t.cerrada) alertas.push(`<div class="alerta">La temporada ${esc(t.nombre)} está cerrada. Crea la siguiente desde «Nueva temporada».</div>`);
+  if (S.admin && S.altas.length) alertas.push(`<div class="alerta">📝 ${S.altas.length} solicitud(es) de alta de socio por revisar. <button class="enlace" data-acc="verAltas">Revisar</button></div>`);
   if (S.admin && S.solicitudes.length) alertas.push(`<div class="alerta">${S.solicitudes.length} solicitud(es) de acceso pendiente(s). <button class="enlace" data-ir="usuarios">Ver</button></div>`);
   if (S.admin && (!S.config.nombre_pena || !S.config.iban_pena || !S.config.acreedor_id))
     alertas.push(`<div class="alerta">Faltan datos de la peña para generar el fichero SEPA. <button class="enlace" data-ir="config">Completar</button></div>`);
@@ -573,6 +576,7 @@ VISTAS.inicio = () => {
         ${acc('socios', 'Socios', `${activos} activos`, 'socios')}
         ${S.admin ? acc('alta', 'Alta de socio', 'nuevo socio', '', 'altaSocio') : ''}
         ${S.admin ? acc('baja', 'Baja de socio', 'dar de baja', '', 'elegirBaja') : ''}
+        ${S.admin ? acc('alta', 'Formulario de alta', S.altas.length ? S.altas.length + ' por revisar' : 'enviar por WhatsApp', '', 'formularioAlta') : ''}
         ${acc('temporada', 'Temporada', `${st.nPendientes} pendientes`, 'temporada')}
         ${S.admin ? acc('remesa', 'Remesa', 'fichero para el banco', 'remesa') : ''}
         ${acc('abonos', 'Abonos', `${S.abonos.length} abonos`, 'abonos')}
@@ -985,7 +989,9 @@ VISTAS.socios = () => {
       ${S.admin ? `<td>${esc(S.priv[s.num]?.telefono || '')}</td>` : ''}
     </tr>`;
   }).join('');
-  return `<div class="barra">${volver}<h1>Socios</h1>
+  return `${S.admin ? `<div class="alerta" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">📝 <span style="flex:1">${S.altas.length ? `<b>${S.altas.length} solicitud(es) de alta</b> esperando revisión.` : 'Los nuevos socios pueden darse de alta ellos mismos con el formulario.'}</span>
+      ${S.altas.length ? '<button class="btn mini" data-acc="verAltas">Revisar solicitudes</button>' : ''}<button class="btn mini gris" data-acc="formularioAlta">Enviar formulario por WhatsApp</button></div>` : ''}
+  <div class="barra">${volver}<h1>Socios</h1>
     <input type="search" class="buscador" placeholder="Buscar por nombre o nº" value="${esc(S.busca)}" data-tecleo="buscar">
     <select class="celda" data-cambio="filtroSocios">
       ${['activos', 'bajas', 'todos'].map((f) => `<option value="${f}" ${S.filtroSocios === f ? 'selected' : ''}>${f[0].toUpperCase() + f.slice(1)}</option>`).join('')}
@@ -1104,6 +1110,126 @@ ACC.guardarSocio = async (b) => {
   if (iban !== (p.iban || '')) await registrar('Cambio de IBAN', nombre, mascara(p.iban), mascara(iban));
   cerrarModal(); await cargar(); pintar(); aviso('Cambios guardados.');
 };
+// ======================================================================= ALTAS POR FORMULARIO
+const urlAlta = () => location.origin + location.pathname.replace(/[^/]*$/, '') + 'alta.html';
+ACC.formularioAlta = () => {
+  const msg = `🦇 *PEÑA VALENCIANISTA DE MURO*\n\nPara hacerte socio, rellena este formulario desde el móvil (2 minutos):\n${urlAlta()}\n\nPon tus datos, la cuenta para domiciliar la cuota y firma con el dedo. ¡Amunt Valencia!`;
+  abrirModal(`<h2>📲 Formulario de alta</h2>
+    <p>El nuevo socio rellena sus datos, su IBAN y firma la orden de domiciliación desde el móvil. A ti te llega aquí para revisarlo y aprobarlo con un botón.</p>
+    <div class="form"><div class="campo ancho"><label>Enlace del formulario</label><input readonly value="${esc(urlAlta())}" onclick="this.select()"></div>
+    <div class="campo ancho"><label>Mensaje para enviar</label><textarea id="alta-msg" rows="7">${esc(msg)}</textarea></div></div>
+    <div class="acciones" style="flex-wrap:wrap">
+      <button class="btn gris" data-acc="condicionesAlta">Condiciones y altas abiertas/cerradas</button><span style="flex:1"></span>
+      <a class="btn gris" href="${esc(urlAlta())}" target="_blank" rel="noopener">Ver formulario</a>
+      <button class="btn gris" data-acc="copiarAlta">Copiar</button>
+      <button class="btn" data-acc="whatsappAlta">Enviar por WhatsApp</button></div>`);
+};
+ACC.copiarAlta = async () => { try { await navigator.clipboard.writeText($('#alta-msg').value); aviso('Mensaje copiado.'); } catch { $('#alta-msg').select(); } };
+ACC.whatsappAlta = () => window.open('https://api.whatsapp.com/send?text=' + encodeURIComponent($('#alta-msg').value), '_blank', 'noopener');
+ACC.condicionesAlta = () => {
+  const abiertas = S.ajustes.altas_abiertas !== 'no';
+  abrirModal(`<h2>Condiciones del formulario de alta</h2>
+    <div class="form"><div class="campo ancho"><label><input type="checkbox" id="alta-abiertas" ${abiertas ? 'checked' : ''}> Formulario abierto (se aceptan altas)</label></div>
+    <div class="campo ancho"><label>Texto de condiciones <span class="nota">(déjalo vacío para usar el texto por defecto: ${eur(activa().precio)} por persona y temporada, cobro anual domiciliado…)</span></label>
+    <textarea id="alta-cond" rows="8" placeholder="Texto por defecto">${esc(S.ajustes.condiciones_alta || '')}</textarea></div></div>
+    <p class="nota">El texto legal de la orden de domiciliación SEPA (derecho a devolución en 8 semanas) se añade siempre automáticamente. El precio sale de la temporada activa.</p>
+    <div class="acciones"><button class="btn gris" data-acc="formularioAlta">Volver</button><button class="btn" data-acc="guardarCondAlta">Guardar</button></div>`);
+};
+ACC.guardarCondAlta = async () => {
+  const filas = [{ clave: 'altas_abiertas', valor: $('#alta-abiertas').checked ? 'si' : 'no' }, { clave: 'condiciones_alta', valor: val('alta-cond') || null }];
+  const r = await sb.from('ajustes_publicos').upsert(filas);
+  if (fallo(r.error)) return;
+  await cargarAjustes(); aviso('Guardado.'); ACC.formularioAlta();
+};
+ACC.verAltas = () => {
+  if (!S.altas.length) return aviso('No hay solicitudes pendientes.');
+  abrirModal(`<h2>Solicitudes de alta (${S.altas.length})</h2>
+    <div class="tabla-env"><table><thead><tr><th>Fecha</th><th>Nombre</th><th class="cen">Personas</th><th>Teléfono</th><th class="cen">IBAN</th><th></th></tr></thead><tbody>
+    ${S.altas.map((a) => `<tr class="clic" data-acc="verAlta" data-id="${a.id}"><td>${fechaHora(a.creado)}</td><td><b>${esc(a.nombre)}</b></td><td class="cen">${a.personas}</td>
+      <td>${esc(a.telefono || '')}</td><td class="cen">${ibanValido(a.iban) ? '<span class="ok">✓</span>' : '<span class="mal">✗</span>'}</td><td><button class="btn mini">Revisar</button></td></tr>`).join('')}
+    </tbody></table></div>`, 'cajon');
+};
+const altaPorId = (id) => S.altas.find((a) => a.id === Number(id));
+ACC.verAlta = (b) => {
+  const a = altaPorId(b.dataset.id);
+  const parecido = S.socios.find((x) => mismoNombre(x.nombre, a.nombre));
+  const otraCuenta = S.socios.find((x) => S.priv[x.num]?.iban === limpiarIban(a.iban));
+  abrirModal(`<h2>${esc(a.nombre)}</h2><p class="nota">Solicitud del ${fechaHora(a.creado)}</p>
+    ${parecido ? `<div class="alerta">Ya hay un socio con un nombre parecido: <b>${esc(parecido.nombre)}</b> (nº ${parecido.num}${parecido.activo ? '' : ', de baja'}).</div>` : ''}
+    ${otraCuenta ? `<div class="alerta">Esa cuenta ya la usa <b>${esc(otraCuenta.nombre)}</b>.</div>` : ''}
+    <div class="form">
+      <div class="campo ancho"><label>Nombre y apellidos</label><input id="al-nombre" value="${esc(a.nombre)}"></div>
+      <div class="campo"><label>Teléfono</label><input id="al-tel" value="${esc(a.telefono || '')}"></div>
+      <div class="campo"><label>Correo</label><input id="al-email" value="${esc(a.email || '')}"></div>
+      <div class="campo"><label>DNI</label><input id="al-dni" value="${esc(a.dni || '')}"></div>
+      <div class="campo"><label>Dirección</label><input id="al-dir" value="${esc([a.direccion, a.poblacion].filter(Boolean).join(', '))}"></div>
+      <div class="campo"><label>Personas</label><input id="al-pers" type="number" min="1" max="20" value="${a.personas}"></div>
+      <div class="campo"><label>IBAN ${ibanValido(a.iban) ? '<span class="ok">✓</span>' : '<span class="mal">✗ revisar</span>'}</label><input id="al-iban" class="mono" value="${esc(ibanBonito(a.iban))}"></div>
+      <div class="campo ancho"><label>Titular de la cuenta</label><input id="al-titular" value="${esc(a.titular || '')}"></div>
+      ${a.acompanantes ? `<div class="campo ancho"><label>Acompañantes</label><textarea id="al-acomp" rows="2">${esc(a.acompanantes)}</textarea></div>` : ''}
+    </div>
+    <p style="margin:10px 0 4px"><b>Firma</b> · aceptó las condiciones (${eur(Number(a.precio || 0))} por persona)</p>
+    <img src="${esc(a.firma)}" alt="Firma" style="max-width:100%;height:110px;border:1px solid var(--borde);border-radius:8px;background:#fff">
+    <div class="acciones" style="flex-wrap:wrap"><button class="btn rojo" data-acc="rechazarAlta" data-id="${a.id}">Rechazar</button>
+      <button class="btn gris" data-acc="imprimirMandato" data-id="${a.id}">Imprimir / PDF de la orden firmada</button><span style="flex:1"></span>
+      <button class="btn gris" data-acc="verAltas">Volver</button><button class="btn" data-acc="aprobarAlta" data-id="${a.id}">✓ Aprobar y dar de alta</button></div>`, 'cajon');
+};
+function htmlMandato(a, num, mand) {
+  return `<div style="font-family:Arial,sans-serif;font-size:12px;line-height:1.5;max-width:720px;margin:0 auto;color:#000">
+    <h2 style="font-size:16px;margin:0 0 4px">Orden de domiciliación de adeudo directo SEPA</h2>
+    <p style="margin:0 0 10px">Referencia de la orden: <b>${esc(mand || 'pendiente')}</b>${num ? ` · Socio nº ${num}` : ''} · Tipo de pago: recurrente</p>
+    <p style="white-space:pre-line;border:1px solid #999;padding:8px">${esc(a.texto_condiciones || '')}</p>
+    <table style="width:100%;border-collapse:collapse;margin-top:8px" border="1" cellpadding="5">
+      <tr><td style="width:35%">Nombre del deudor</td><td><b>${esc(a.nombre)}</b></td></tr>
+      <tr><td>Titular de la cuenta</td><td>${esc(a.titular || a.nombre)}</td></tr>
+      <tr><td>DNI</td><td>${esc(a.dni || '')}</td></tr>
+      <tr><td>Dirección</td><td>${esc([a.direccion, a.poblacion].filter(Boolean).join(', '))}</td></tr>
+      <tr><td>Teléfono / correo</td><td>${esc([a.telefono, a.email].filter(Boolean).join(' · '))}</td></tr>
+      <tr><td>IBAN</td><td style="font-family:monospace">${esc(ibanBonito(a.iban))}</td></tr>
+      <tr><td>Personas · cuota</td><td>${a.personas} × ${eur(Number(a.precio || 0))} por temporada</td></tr>
+      ${a.acompanantes ? `<tr><td>Acompañantes</td><td style="white-space:pre-line">${esc(a.acompanantes)}</td></tr>` : ''}
+      <tr><td>Fecha y lugar de firma</td><td>${fechaHora(a.creado)} · firmado electrónicamente en el formulario web</td></tr>
+      <tr><td>Firma del deudor</td><td><img src="${esc(a.firma)}" style="height:90px"></td></tr>
+    </table></div>`;
+}
+ACC.imprimirMandato = (b) => { const a = altaPorId(b.dataset.id); imprimir(htmlMandato(a, a.socio_num, null)); };
+ACC.rechazarAlta = async (b) => {
+  const a = altaPorId(b.dataset.id);
+  if (!(await confirmar(`¿Rechazar la solicitud de ${a.nombre}? Se borrarán sus datos bancarios y su firma.`, { si: 'Rechazar', peligro: true }))) return;
+  const r = await sb.from('solicitudes_alta').update({ estado: 'rechazada', revisado: new Date().toISOString(), iban: '-', firma: '-' }).eq('id', a.id);
+  if (fallo(r.error)) return;
+  await registrar('Alta rechazada', a.nombre);
+  await cargar(); pintar(); S.altas.length ? ACC.verAltas() : cerrarModal(); aviso('Solicitud rechazada.');
+};
+ACC.aprobarAlta = async (b) => {
+  const a = altaPorId(b.dataset.id);
+  const nombre = val('al-nombre').toUpperCase(), iban = limpiarIban(val('al-iban')), pers = Math.max(0, Number(val('al-pers')) || 1);
+  if (!nombre) return aviso('Falta el nombre.', true);
+  if (!ibanValido(iban)) return aviso('El IBAN no es correcto. Corrígelo antes de aprobar.', true);
+  if (S.socios.some((x) => x.nombre === nombre)) return aviso('Ya hay un socio con ese nombre exacto.', true);
+  b.disabled = true;
+  const t = activa();
+  const num = Math.max(0, ...S.socios.map((x) => x.num)) + 1;
+  const mand = 'CL' + String(Math.max(0, ...S.socios.map((x) => Number(String(x.mandato_ref || '').replace(/\D/g, '')) || 0)) + 1).padStart(3, '0');
+  const acomp = $('#al-acomp') ? val('al-acomp') : '';
+  const obs = [acomp ? 'Con: ' + acomp.replace(/\n+/g, ', ') : '', val('al-dni') ? 'DNI ' + val('al-dni') : '', val('al-dir'), 'Alta por formulario web'].filter(Boolean).join(' · ');
+  let r = await sb.from('socios').insert({ num, nombre, mandato_ref: mand, mandato_fecha: a.creado.slice(0, 10), alta_temporada: t.nombre, activo: true, observaciones: obs.slice(0, 500) });
+  if (fallo(r.error)) { b.disabled = false; return; }
+  r = await sb.from('socios_privado').insert({ num, iban, telefono: val('al-tel') || null, email: val('al-email') || null });
+  if (fallo(r.error)) { b.disabled = false; return; }
+  if (pers > 0 && !t.cerrada) await sb.from('cuotas').insert({ temporada: t.nombre, socio_num: num, personas: pers, estado: 'Pendiente' });
+  await sb.from('solicitudes_alta').update({ estado: 'aprobada', revisado: new Date().toISOString(), socio_num: num }).eq('id', a.id);
+  await registrar('Alta', nombre, null, `Nº ${num} · ${mand} · formulario web`);
+  const tel = val('al-tel');
+  await cargar(); pintar();
+  abrirModal(`<h2>✅ ${esc(nombre)} es socio nº ${num}</h2><p>Mandato <b>${esc(mand)}</b>. Su cuota de ${esc(t.nombre)} (${pers} persona/s) ya está en «Pendiente».</p>
+    <p class="nota">Guarda la orden firmada en PDF para tus archivos.</p>
+    <div class="acciones" style="flex-wrap:wrap"><button class="btn gris" data-acc="imprimirMandatoSocio" data-id="${a.id}" data-num="${num}" data-m="${esc(mand)}">Guardar orden firmada (PDF)</button>
+      ${tel ? `<a class="btn gris" target="_blank" rel="noopener" href="${esc(urlWhatsapp(tel, `¡Hola ${nombrePila(nombre)}! Ya eres socio nº ${num} de la Peña Valencianista de Muro. ¡Bienvenido y Amunt Valencia! 🦇`))}">Darle la bienvenida por WhatsApp</a>` : ''}
+      <span style="flex:1"></span>${S.altas.length ? '<button class="btn" data-acc="verAltas">Siguiente solicitud</button>' : '<button class="btn" data-acc="cerrar">Hecho</button>'}</div>`);
+  S._altaAprobada = { ...a, nombre, iban, personas: pers, socio_num: num };
+};
+ACC.imprimirMandatoSocio = (b) => { imprimir(htmlMandato(S._altaAprobada, Number(b.dataset.num), b.dataset.m)); };
 ACC.elegirBaja = () => {
   const act = S.socios.filter((x) => x.activo);
   abrirModal(`<h2>Baja de socio</h2><div class="form"><div class="campo ancho"><label>Socio</label>

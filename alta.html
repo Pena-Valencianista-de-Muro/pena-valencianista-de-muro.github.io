@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0b0b0b">
+  <title>Hazte socio · Peña Valencianista de Muro</title>
+  <link rel="icon" href="icono-192.png">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #f4f4f2; color: #111; font-size: 16px; }
+    header { background: #0b0b0b; color: #fff; border-bottom: 4px solid #ee7f00; padding: 18px 16px; display: flex; align-items: center; gap: 14px; }
+    header img { width: 52px; height: 52px; }
+    header h1 { margin: 0; font-size: 19px; line-height: 1.2; }
+    header small { color: #ee7f00; font-weight: 700; letter-spacing: .08em; font-size: 12px; }
+    main { max-width: 640px; margin: 0 auto; padding: 16px 14px 40px; }
+    .caja { background: #fff; border: 1px solid #e3e3e3; border-radius: 14px; padding: 18px 16px; margin-bottom: 14px; }
+    h2 { font-size: 17px; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+    h2 span { background: #ee7f00; color: #fff; border-radius: 50%; width: 26px; height: 26px; display: inline-grid; place-items: center; font-size: 14px; flex: none; }
+    label { display: block; font-weight: 600; font-size: 14px; margin: 12px 0 5px; }
+    label small { font-weight: 400; color: #6b6b6b; }
+    input, textarea, select { width: 100%; padding: 12px; font: inherit; border: 1px solid #cfcfcf; border-radius: 10px; background: #fffdf8; }
+    input:focus, textarea:focus { outline: 2px solid #ee7f00; border-color: #ee7f00; }
+    .fila { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .fila > div { min-width: 0; }
+    .ok { color: #1e7d3c; font-size: 13px; } .mal { color: #b3261e; font-size: 13px; }
+    .texto { font-size: 13.5px; line-height: 1.55; color: #333; background: #fafafa; border: 1px solid #eee; border-radius: 10px; padding: 12px; white-space: pre-line; }
+    .precio { font-size: 15px; background: #fde8d0; border-radius: 10px; padding: 12px; margin-bottom: 10px; }
+    .firma-env { border: 2px dashed #ee7f00; border-radius: 12px; background: #fff; position: relative; touch-action: none; }
+    canvas { display: block; width: 100%; height: 190px; cursor: crosshair; }
+    .firma-env .ayuda { position: absolute; inset: 0; display: grid; place-items: center; color: #aaa; pointer-events: none; font-size: 15px; }
+    .check { display: flex; gap: 10px; align-items: flex-start; font-weight: 500; margin-top: 14px; }
+    .check input { width: 22px; height: 22px; flex: none; margin-top: 1px; accent-color: #ee7f00; }
+    button { font: inherit; border: 0; border-radius: 12px; padding: 14px 18px; cursor: pointer; font-weight: 700; }
+    .enviar { width: 100%; background: #ee7f00; color: #fff; font-size: 17px; padding: 16px; }
+    .enviar:disabled { opacity: .6; }
+    .borrar { background: #eee; color: #333; padding: 8px 12px; font-size: 14px; margin-top: 8px; }
+    .error { background: #fbdcd9; color: #b3261e; border-radius: 10px; padding: 12px; margin-bottom: 12px; display: none; }
+    .hecho { text-align: center; padding: 40px 16px; }
+    .hecho div { font-size: 56px; }
+    .oculto { display: none; }
+    @media (max-width: 480px) { .fila { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<header><img src="escudo.png" alt=""><div><h1 id="t-pena">Peña Valencianista de Muro</h1><small>HAZTE SOCIO</small></div></header>
+<main>
+  <div id="cargando" class="caja">Cargando…</div>
+  <form id="form" class="oculto" novalidate>
+    <div class="caja">
+      <h2><span>1</span>Tus datos</h2>
+      <label for="nombre">Nombre y apellidos *</label><input id="nombre" autocomplete="name" required>
+      <div class="fila">
+        <div><label for="telefono">Teléfono móvil *</label><input id="telefono" type="tel" inputmode="tel" autocomplete="tel" required></div>
+        <div><label for="dni">DNI <small>(opcional)</small></label><input id="dni" autocomplete="off"></div>
+      </div>
+      <label for="email">Correo electrónico <small>(opcional)</small></label><input id="email" type="email" autocomplete="email">
+      <div class="fila">
+        <div><label for="direccion">Dirección <small>(opcional)</small></label><input id="direccion" autocomplete="street-address"></div>
+        <div><label for="poblacion">Población</label><input id="poblacion" value="Muro de Alcoy" autocomplete="address-level2"></div>
+      </div>
+    </div>
+
+    <div class="caja">
+      <h2><span>2</span>¿Cuántas personas os apuntáis?</h2>
+      <div class="precio" id="t-precio"></div>
+      <label for="personas">Número de personas (tú incluido) *</label>
+      <select id="personas"></select>
+      <div id="bloque-acomp" class="oculto">
+        <label for="acompanantes">Nombre y apellidos de las demás personas <small>(una por línea)</small></label>
+        <textarea id="acompanantes" rows="3"></textarea>
+      </div>
+      <p id="t-total" style="font-weight:700;margin:12px 0 0"></p>
+    </div>
+
+    <div class="caja">
+      <h2><span>3</span>Cuenta para domiciliar la cuota</h2>
+      <label for="iban">IBAN de la cuenta *</label><input id="iban" inputmode="text" autocomplete="off" placeholder="ES00 0000 0000 0000 0000 0000">
+      <div id="iban-msg"></div>
+      <label for="titular">Titular de la cuenta <small>(si no eres tú)</small></label><input id="titular" autocomplete="off">
+    </div>
+
+    <div class="caja">
+      <h2><span>4</span>Condiciones y orden de domiciliación</h2>
+      <p class="texto" id="t-condiciones"></p>
+      <p style="font-weight:700;margin:14px 0 6px">Orden de domiciliación de adeudo directo SEPA</p>
+      <p class="texto" id="t-mandato"></p>
+      <p class="texto" style="margin-top:8px" id="t-acreedor"></p>
+      <label class="check"><input type="checkbox" id="acepta"> <span>He leído y acepto las condiciones y autorizo la domiciliación de la cuota anual en la cuenta indicada.</span></label>
+    </div>
+
+    <div class="caja">
+      <h2><span>5</span>Firma</h2>
+      <p style="margin:0 0 8px;font-size:14px;color:#555">Firma con el dedo dentro del recuadro.</p>
+      <div class="firma-env"><canvas id="firma"></canvas><div class="ayuda" id="firma-ayuda">Firma aquí ✍️</div></div>
+      <button type="button" class="borrar" id="borrar-firma">Borrar firma</button>
+    </div>
+
+    <div class="error" id="error"></div>
+    <button class="enviar" id="enviar" type="submit">Enviar solicitud de alta</button>
+    <p style="font-size:12.5px;color:#777;margin-top:12px">Tus datos solo los verá el tesorero de la peña y se usarán únicamente para gestionar tu cuota de socio.</p>
+  </form>
+
+  <div id="hecho" class="caja hecho oculto"><div>✅</div><h2 style="justify-content:center">¡Solicitud enviada!</h2>
+    <p>Gracias. El tesorero revisará tus datos y te confirmará el alta.</p><p style="font-weight:700;color:#ee7f00">¡Amunt Valencia!</p></div>
+  <div id="cerrado" class="caja oculto"><h2>Altas cerradas</h2><p>Ahora mismo no se aceptan altas por internet. Habla con el tesorero de la peña.</p></div>
+</main>
+<script>
+(() => {
+  const URL_FN = 'https://ejxdgyrffengmkmpuvjh.supabase.co/functions/v1/alta';
+  const KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVqeGRneXJmZmVuZ21rbXB1dmpoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyODA0NjEsImV4cCI6MjExMTg1NjQ2MX0.m6wO0dhs46PGZoP1Ho21FmxE-enRTH2XTrC2AMUcwIQ';
+  const $ = (q) => document.querySelector(q);
+  const llamar = (body) => fetch(URL_FN, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY, Authorization: 'Bearer ' + KEY }, body: JSON.stringify(body) }).then((r) => r.json());
+  const eur = (n) => n.toFixed(2).replace('.', ',') + ' €';
+  let precio = 45;
+
+  // IBAN
+  const limpiar = (t) => String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  function ibanValido(t) {
+    const s = limpiar(t);
+    if (s.length < 15 || s.length > 34 || !/^[A-Z]{2}\d{2}[A-Z0-9]+$/.test(s)) return false;
+    if (s.startsWith('ES') && s.length !== 24) return false;
+    const r = s.slice(4) + s.slice(0, 4); let resto = 0;
+    for (const c of r) { const v = /[A-Z]/.test(c) ? String(c.charCodeAt(0) - 55) : c; for (const d of v) resto = (resto * 10 + Number(d)) % 97; }
+    return resto === 1;
+  }
+  $('#iban').addEventListener('input', (e) => {
+    const s = limpiar(e.target.value);
+    e.target.value = s.replace(/(.{4})/g, '$1 ').trim();
+    $('#iban-msg').innerHTML = !s ? '' : s.length < 24 && s.startsWith('ES') ? `<span class="mal">Faltan ${24 - s.length} caracteres</span>`
+      : ibanValido(s) ? '<span class="ok">✓ IBAN correcto</span>' : '<span class="mal">✗ El IBAN no es correcto, revísalo</span>';
+  });
+
+  // personas
+  for (let i = 1; i <= 10; i++) $('#personas').insertAdjacentHTML('beforeend', `<option value="${i}">${i} ${i === 1 ? 'persona' : 'personas'}</option>`);
+  const total = () => { const n = Number($('#personas').value); $('#t-total').textContent = `Total cada temporada: ${eur(n * precio)}`; $('#bloque-acomp').classList.toggle('oculto', n < 2); };
+  $('#personas').addEventListener('change', total);
+
+  // firma
+  const cv = $('#firma'), ctx = cv.getContext('2d');
+  let dibujando = false, trazos = 0;
+  function ajustar() {
+    const r = cv.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+    const copia = trazos ? cv.toDataURL() : null;
+    cv.width = r.width * d; cv.height = r.height * d; ctx.scale(d, d);
+    ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#0b2a6b';
+    if (copia) { const im = new Image(); im.onload = () => ctx.drawImage(im, 0, 0, r.width, r.height); im.src = copia; }
+  }
+  const pos = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  cv.addEventListener('pointerdown', (e) => { dibujando = true; cv.setPointerCapture(e.pointerId); const [x, y] = pos(e); ctx.beginPath(); ctx.moveTo(x, y); $('#firma-ayuda').style.display = 'none'; });
+  cv.addEventListener('pointermove', (e) => { if (!dibujando) return; const [x, y] = pos(e); ctx.lineTo(x, y); ctx.stroke(); trazos++; });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => cv.addEventListener(ev, () => { dibujando = false; }));
+  $('#borrar-firma').addEventListener('click', () => { ctx.clearRect(0, 0, cv.width, cv.height); trazos = 0; $('#firma-ayuda').style.display = ''; });
+  window.addEventListener('resize', ajustar);
+
+  function firmaPng() {
+    // fondo blanco y tamaño reducido para guardarla
+    const c2 = document.createElement('canvas'); c2.width = 600; c2.height = 220;
+    const x = c2.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 600, 220); x.drawImage(cv, 0, 0, 600, 220);
+    return c2.toDataURL('image/png');
+  }
+
+  const error = (t) => { const e = $('#error'); e.textContent = t; e.style.display = t ? 'block' : 'none'; if (t) e.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+
+  $('#form').addEventListener('submit', async (e) => {
+    e.preventDefault(); error('');
+    const v = (id) => $('#' + id).value.trim();
+    if (v('nombre').split(/\s+/).length < 2) return error('Escribe tu nombre y apellidos.');
+    if (v('telefono').replace(/\D/g, '').length < 9) return error('Escribe tu teléfono móvil.');
+    if (!ibanValido(v('iban'))) return error('El IBAN no es correcto. Revísalo.');
+    if (!$('#acepta').checked) return error('Marca la casilla para aceptar las condiciones.');
+    if (trazos < 15) return error('Falta tu firma en el recuadro.');
+    const b = $('#enviar'); b.disabled = true; b.textContent = 'Enviando…';
+    try {
+      const r = await llamar({ accion: 'enviar', nombre: v('nombre'), telefono: v('telefono'), dni: v('dni'), email: v('email'), direccion: v('direccion'), poblacion: v('poblacion'),
+        personas: Number(v('personas')), acompanantes: v('acompanantes'), iban: v('iban'), titular: v('titular'), acepta: true, firma: firmaPng() });
+      if (r.error) throw new Error(r.error);
+      $('#form').classList.add('oculto'); $('#hecho').classList.remove('oculto'); window.scrollTo(0, 0);
+    } catch (err) { error(err.message || 'No se ha podido enviar. Inténtalo de nuevo.'); b.disabled = false; b.textContent = 'Enviar solicitud de alta'; }
+  });
+
+  llamar({ accion: 'info' }).then((d) => {
+    $('#cargando').classList.add('oculto');
+    if (d.error) { $('#cargando').textContent = 'No se ha podido cargar el formulario.'; $('#cargando').classList.remove('oculto'); return; }
+    if (!d.abiertas) { $('#cerrado').classList.remove('oculto'); return; }
+    precio = Number(d.precio) || 45;
+    $('#t-pena').textContent = d.pena;
+    $('#t-precio').innerHTML = `Cuota: <b>${eur(precio)} por persona y temporada</b>, cobrada una vez al año por domiciliación bancaria.`;
+    $('#t-condiciones').textContent = d.condiciones;
+    $('#t-mandato').textContent = d.mandato;
+    $('#t-acreedor').textContent = 'Acreedor: ' + d.acreedor + '\nTipo de pago: recurrente';
+    $('#form').classList.remove('oculto'); ajustar(); total();
+  }).catch(() => { $('#cargando').textContent = 'No se ha podido cargar el formulario. Comprueba la conexión.'; });
+})();
+</script>
+</body>
+</html>
