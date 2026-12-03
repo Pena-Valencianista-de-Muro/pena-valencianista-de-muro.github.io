@@ -306,3 +306,9 @@ table.mini tr.vcf td { background: rgba(238,127,0,.12); font-weight: 700; }
 .barra-sel { position: sticky; top: calc(var(--alto-cab, 64px) + 6px); z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; margin-bottom: 10px; background: #111; color: #fff; border-radius: 10px; }
 .barra-sel .enlace { color: #f6b26b; }
 tr.sel td { background: rgba(238,127,0,.09); }
+.opciones-pago label { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border: 1px solid var(--borde); border-radius: 10px; margin-bottom: 8px; cursor: pointer; }
+.opciones-pago label:has(input:checked) { border-color: #ee7f00; background: rgba(238,127,0,.07); }
+.opciones-pago input { width: 18px; height: 18px; margin-top: 2px; accent-color: #ee7f00; }
+.opciones-pago b { display: block; }
+.opciones-pago small { color: var(--texto-2); }
+.sel-rapida { font-size: 13.5px; color: var(--texto-2); margin: 2px 0 6px; }
