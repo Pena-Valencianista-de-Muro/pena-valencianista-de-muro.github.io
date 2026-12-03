@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import {
   ESTADOS, esc, limpiarIban, ibanValido, ibanBonito, mascara, idAcreedor, eur, fecha, fechaHora, hoyIso, sello,
   xmlSepa, csv, urlWhatsapp, siguienteTemporada, nombrePila,
-} from './util.js?v=13';
+} from './util.js?v=14';
 
 const SUPABASE_URL = 'https://ejxdgyrffengmkmpuvjh.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVqeGRneXJmZmVuZ21rbXB1dmpoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyODA0NjEsImV4cCI6MjExMTg1NjQ2MX0.m6wO0dhs46PGZoP1Ho21FmxE-enRTH2XTrC2AMUcwIQ';
@@ -285,7 +285,7 @@ const DOMINIO_USUARIOS = '@pvmuro.local';
 const aCorreo = (u) => { const t = String(u || '').trim().toLowerCase(); return t.includes('@') ? t : t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9._-]/g, '') + DOMINIO_USUARIOS; };
 const verUsuario = (e) => String(e || '').endsWith(DOMINIO_USUARIOS) ? String(e).slice(0, -DOMINIO_USUARIOS.length) : e;
 // ---------- actualización automática: si hay versión nueva publicada, recarga sola
-const VERSION_APP = 13;
+const VERSION_APP = 14;
 (async () => {
   try {
     const v = Number((await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text())).trim());
@@ -1078,6 +1078,7 @@ ACC.editarSocio = (el) => {
     ${ab.length ? `<p class="nota">Abonos a su nombre: ${ab.map((a) => esc(a.titular) + ' (' + esc(a.num_abonado) + ')').join(', ')}</p>` : ''}
     <div class="acciones">
       ${s.activo ? `<button class="btn rojo" data-acc="bajaSocio" data-num="${s.num}">Dar de baja</button>` : `<button class="btn negro" data-acc="reactivarSocio" data-num="${s.num}">Reactivar</button>`}
+      <button class="btn gris" style="color:#b3261e" data-acc="borrarSocio" data-num="${s.num}">🗑 Borrar definitivamente</button>
       <span style="flex:1"></span>
       <button class="btn gris" data-acc="cerrar">Cancelar</button><button class="btn" data-acc="guardarSocio" data-num="${s.num}">Guardar cambios</button></div>`, 'cajon');
   TECLEO.ibanForm($('#f-iban'));
@@ -1258,6 +1259,15 @@ ACC.bajaSocio = async (b) => {
     await sb.from('cuotas').update({ personas: 0, estado: 'No paga' }).eq('id', c.id);
   await registrar('Baja', s.nombre, 'Activo', 'Baja ' + t.nombre);
   cerrarModal(); await cargar(); pintar(); aviso(`${s.nombre} dado de baja.`);
+};
+ACC.borrarSocio = async (b) => {
+  const s = socio(Number(b.dataset.num));
+  const cs = S.cuotas.filter((c) => c.socio_num === s.num);
+  const cerradas = cs.filter((c) => temp(c.temporada)?.cerrada).length;
+  if (!(await confirmar(`¿Borrar DEFINITIVAMENTE a ${s.nombre} (nº ${s.num})?\n\nSe eliminan su ficha, su IBAN y teléfono y sus ${cs.length} cuota(s)${cerradas ? ` (${cerradas} de temporadas ya cerradas; los totales guardados al cerrarlas no cambian)` : ''}, y desaparece de los movimientos del historial. No se puede deshacer.\n\nSi solo deja la peña, mejor «Dar de baja».`, { si: 'Borrar para siempre', peligro: true }))) return;
+  const { error } = await sb.rpc('borrar_socio', { p_num: s.num, p_historial: true });
+  if (fallo(error)) return;
+  cerrarModal(); await cargar(); pintar(); aviso(`${s.nombre} borrado definitivamente.`);
 };
 ACC.reactivarSocio = async (b) => {
   const s = socio(Number(b.dataset.num)), t = activa();
