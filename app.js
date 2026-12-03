@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import {
   ESTADOS, esc, limpiarIban, ibanValido, ibanBonito, mascara, idAcreedor, eur, fecha, fechaHora, hoyIso, sello,
   xmlSepa, csv, urlWhatsapp, siguienteTemporada, nombrePila,
-} from './util.js?v=17';
+} from './util.js?v=19';
 
 const SUPABASE_URL = 'https://ejxdgyrffengmkmpuvjh.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVqeGRneXJmZmVuZ21rbXB1dmpoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyODA0NjEsImV4cCI6MjExMTg1NjQ2MX0.m6wO0dhs46PGZoP1Ho21FmxE-enRTH2XTrC2AMUcwIQ';
@@ -231,6 +231,22 @@ function ajustarAltoCabecera() {
   if (h) document.documentElement.style.setProperty('--alto-cab', h + 'px');
 }
 window.addEventListener('resize', ajustarAltoCabecera);
+// los importes y números grandes «cuentan» hasta su valor al entrar en una pantalla
+function contarNumeros() {
+  try { if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return; } catch { /* nada */ }
+  app.querySelectorAll('.kpi .val, .grande').forEach((el) => {
+    const txt = el.textContent.trim();
+    const m = txt.match(/^(-?[\d.]+(?:,\d+)?)(.*)$/);
+    if (!m) return;
+    const objetivo = Number(m[1].replace(/\./g, '').replace(',', '.'));
+    if (!isFinite(objetivo) || objetivo === 0) return;
+    const dec = (m[1].split(',')[1] || '').length, resto = m[2];
+    const fmt = (n) => n.toLocaleString('es-ES', { minimumFractionDigits: dec, maximumFractionDigits: dec, useGrouping: false }) + resto;
+    const t0 = performance.now(), dur = 700;
+    const paso = (t) => { const k = Math.min(1, (t - t0) / dur); const e = 1 - Math.pow(1 - k, 3); el.textContent = fmt(objetivo * e); if (k < 1) requestAnimationFrame(paso); else el.textContent = txt; };
+    requestAnimationFrame(paso);
+  });
+}
 function pintar() {
   if (!S.yo) return;
   const v = location.hash.slice(1) || 'inicio';
@@ -239,6 +255,13 @@ function pintar() {
   if (soloAdmin.includes(v) && !S.admin) { location.hash = 'inicio'; return; }
   if (S.bus && !['inicio', 'pases', 'partidos'].includes(v)) { location.hash = 'inicio'; return; }
   app.innerHTML = f();
+  const clave = v + '|' + (S.partidoSel || '');
+  if (clave !== S._ultimaVista) {
+    S._ultimaVista = clave;
+    app.classList.remove('anim'); void app.offsetWidth; app.classList.add('anim');
+    clearTimeout(pintar.t); pintar.t = setTimeout(() => app.classList.remove('anim'), 1600);
+    contarNumeros();
+  }
   pintarMenu(VISTAS[v] ? v : 'inicio');
   $('#menu').classList.remove('abierto');
   ajustarAltoCabecera();
@@ -287,7 +310,7 @@ const DOMINIO_USUARIOS = '@pvmuro.local';
 const aCorreo = (u) => { const t = String(u || '').trim().toLowerCase(); return t.includes('@') ? t : t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9._-]/g, '') + DOMINIO_USUARIOS; };
 const verUsuario = (e) => String(e || '').endsWith(DOMINIO_USUARIOS) ? String(e).slice(0, -DOMINIO_USUARIOS.length) : e;
 // ---------- actualización automática: si hay versión nueva publicada, recarga sola
-const VERSION_APP = 17;
+const VERSION_APP = 19;
 (async () => {
   try {
     const v = Number((await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text())).trim());

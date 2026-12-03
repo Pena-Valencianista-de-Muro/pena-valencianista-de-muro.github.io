@@ -314,3 +314,68 @@ tr.sel td { background: rgba(238,127,0,.09); }
 .sel-rapida { font-size: 13.5px; color: var(--texto-2); margin: 2px 0 6px; }
 /* pantalla de entrada con foto de la peña */
 body.modo-acceso.con-foto { background: linear-gradient(rgba(8,8,8,.70), rgba(8,8,8,.88)), url("foto-pena.jpg") center 30% / cover no-repeat fixed, #0b0b0b; }
+
+/* ===================== ANIMACIONES ===================== */
+@keyframes subir { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes aparecer { from { opacity: 0; } to { opacity: 1; } }
+@keyframes zoomIn { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+@keyframes rebote { 0% { transform: scale(.6); opacity: 0; } 60% { transform: scale(1.08); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes barra { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes avisoEntra { from { opacity: 0; transform: translate(-50%, 24px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes latido { 0%, 100% { box-shadow: 0 0 0 0 rgba(238,127,0,.45); } 50% { box-shadow: 0 0 0 8px rgba(238,127,0,0); } }
+@keyframes brillo { from { background-position: -200% 0; } to { background-position: 200% 0; } }
+@keyframes flotar { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+
+/* cambio de pantalla: el contenido entra escalonado */
+#app.anim > * { animation: subir .42s cubic-bezier(.2,.7,.2,1) both; }
+#app.anim > *:nth-child(2) { animation-delay: .05s; } #app.anim > *:nth-child(3) { animation-delay: .1s; }
+#app.anim > *:nth-child(4) { animation-delay: .15s; } #app.anim > *:nth-child(5) { animation-delay: .2s; }
+#app.anim > *:nth-child(n+6) { animation-delay: .25s; }
+#app.anim .kpi, #app.anim .acceso-btn, #app.anim .grupo-c, #app.anim .rejilla > * > .tarjeta { animation: subir .45s cubic-bezier(.2,.7,.2,1) both; }
+#app.anim .kpi:nth-child(2), #app.anim .acceso-btn:nth-child(2), #app.anim .grupo-c:nth-child(2) { animation-delay: .06s; }
+#app.anim .kpi:nth-child(3), #app.anim .acceso-btn:nth-child(3), #app.anim .grupo-c:nth-child(3) { animation-delay: .12s; }
+#app.anim .kpi:nth-child(4), #app.anim .acceso-btn:nth-child(4), #app.anim .grupo-c:nth-child(4) { animation-delay: .18s; }
+#app.anim .kpi:nth-child(5), #app.anim .acceso-btn:nth-child(5), #app.anim .grupo-c:nth-child(5) { animation-delay: .24s; }
+#app.anim .acceso-btn:nth-child(n+6), #app.anim .grupo-c:nth-child(n+6) { animation-delay: .3s; }
+#app.anim tbody tr { animation: aparecer .4s ease both; }
+#app.anim tbody tr:nth-child(-n+12) { animation-delay: calc(var(--i, 0) * 1ms); }
+#app.anim .progreso span { transform-origin: left; animation: barra .9s cubic-bezier(.2,.7,.2,1) .2s both; }
+#app.anim .noticia, #app.anim .prox-fila, #app.anim .lista-partidos .fila { animation: subir .4s ease both; }
+#app.anim .resultado { animation: rebote .45s ease both; animation-delay: .35s; }
+
+/* tarjetas y botones vivos */
+.tarjeta, .kpi, .acceso-btn, .grupo-c, .chip, .btn, .menu a, .noticia, .prox-fila { transition: transform .18s ease, box-shadow .18s ease, background-color .18s ease, border-color .18s ease, color .18s ease; }
+.acceso-btn:hover, .grupo-c:hover { transform: translateY(-3px); box-shadow: 0 10px 22px rgba(0,0,0,.10); }
+.acceso-btn:active, .btn:active, .chip:active { transform: scale(.97); }
+.kpi:hover { transform: translateY(-2px); }
+.acceso-btn svg { transition: transform .25s ease; }
+.acceso-btn:hover svg { transform: scale(1.15) rotate(-4deg); }
+.menu a svg { transition: transform .2s ease; }
+.menu a:hover svg { transform: translateX(2px) scale(1.08); }
+.menu a.activo { animation: zoomIn .25s ease; }
+.chapa { animation: rebote .5s ease both; }
+tbody tr { transition: background-color .15s ease; }
+.noticia:hover { transform: translateX(4px); }
+
+/* ventanas, avisos y confirmaciones */
+.modal:not(.oculto) { animation: aparecer .18s ease; }
+.modal:not(.cajon) .modal-caja { animation: zoomIn .22s cubic-bezier(.2,.7,.2,1); }
+.modal.cajon .modal-caja { animation: entra .26s cubic-bezier(.2,.7,.2,1); }
+.aviso:not(.oculto) { animation: avisoEntra .3s cubic-bezier(.2,.7,.2,1); }
+.barra-sel { animation: subir .25s ease; }
+
+/* detalles */
+#escudo { transition: transform .4s ease; }
+#escudo:hover { transform: rotate(-8deg) scale(1.06); }
+[data-acc="avisoBus"] { animation: latido 2.4s ease-in-out infinite; }
+.alerta { animation: subir .4s ease both; }
+
+/* pantalla de entrada */
+.acceso .acc-logo { animation: rebote .7s cubic-bezier(.2,.7,.2,1) both; }
+.acceso .acc-logo img { animation: flotar 4s ease-in-out 1s infinite; }
+.acceso .acc-titulo { animation: subir .5s ease .2s both; }
+.acceso .acc-sub { animation: subir .5s ease .3s both; }
+.acceso .acc-card { animation: subir .55s cubic-bezier(.2,.7,.2,1) .4s both; }
+body.modo-acceso.con-foto { animation: aparecer .8s ease; }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

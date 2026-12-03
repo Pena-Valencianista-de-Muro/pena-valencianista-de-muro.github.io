@@ -2,6 +2,9 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#0b0b0b">
@@ -145,6 +148,54 @@
     .tabbar button span { font-size: 22px; }
     .tabbar button.activo { color: #ee7f00; }
     .pend-g { background: #fff0c2; color: #8a5a00; border-radius: 16px; padding: 12px 14px; font-size: 14px; }
+    /* ===== animaciones ===== */
+    @keyframes subir { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+    @keyframes aparecer { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes rebote { 0% { transform: scale(.5); opacity: 0; } 60% { transform: scale(1.1); opacity: 1; } 100% { transform: scale(1); } }
+    @keyframes izq { from { opacity: 0; transform: translateX(-30px); } to { opacity: 1; transform: none; } }
+    @keyframes der { from { opacity: 0; transform: translateX(30px); } to { opacity: 1; transform: none; } }
+    @keyframes brillo { 0% { transform: translateX(-120%) skewX(-20deg); } 60%, 100% { transform: translateX(260%) skewX(-20deg); } }
+    @keyframes latido { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.025); } }
+    @keyframes bus { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(4px); } }
+    @keyframes cambio { 0% { transform: translateY(-40%); opacity: 0; } 100% { transform: none; opacity: 1; } }
+    @keyframes saltito { 0% { transform: translateY(0); } 40% { transform: translateY(-6px); } 100% { transform: translateY(0); } }
+    @keyframes zoomFondo { from { background-size: 115%; } to { background-size: cover; } }
+    body.panel .hero { animation: aparecer .6s ease both; }
+    body.panel .hero-top { animation: izq .5s ease .1s both; }
+    body.panel .hero h2 { animation: subir .5s ease .18s both; }
+    body.panel .hero .sub { animation: subir .5s ease .26s both; }
+    body.panel .hero .pill { animation: rebote .45s ease both; }
+    body.panel .hero .pill:nth-child(1) { animation-delay: .35s; } body.panel .hero .pill:nth-child(2) { animation-delay: .45s; } body.panel .hero .pill:nth-child(3) { animation-delay: .55s; }
+    .revela { opacity: 0; transform: translateY(28px); transition: opacity .55s ease, transform .55s cubic-bezier(.2,.7,.2,1); }
+    .revela.visto { opacity: 1; transform: none; }
+    .partido.visto .vs > div:first-child { animation: izq .55s ease .1s both; }
+    .partido.visto .vs > div:last-child { animation: der .55s ease .1s both; }
+    .partido.visto .vs .x { animation: rebote .5s ease .35s both; }
+    .partido.visto .cuenta div { animation: subir .45s ease both; }
+    .partido.visto .cuenta div:nth-child(2) { animation-delay: .08s; } .partido.visto .cuenta div:nth-child(3) { animation-delay: .16s; }
+    .cuenta b.cambia { animation: cambio .35s ease; }
+    .bus { animation: latido 2.6s ease-in-out infinite; }
+    .bus .ico { animation: bus 1.6s ease-in-out infinite; display: inline-block; }
+    .cuota { position: relative; overflow: hidden; }
+    .cuota::after { content: ""; position: absolute; top: 0; bottom: 0; width: 40%; left: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.25), transparent); animation: brillo 3.5s ease-in-out 1s infinite; pointer-events: none; }
+    .ticket .num b { display: inline-block; }
+    .ticket.visto .num b { animation: rebote .6s ease .15s both; }
+    .liga.visto .racha span, .visto .racha span { animation: rebote .4s ease both; }
+    .visto .racha span:nth-child(2) { animation-delay: .07s; } .visto .racha span:nth-child(3) { animation-delay: .14s; } .visto .racha span:nth-child(4) { animation-delay: .21s; } .visto .racha span:nth-child(5) { animation-delay: .28s; }
+    .acciones-g button { transition: transform .18s ease, box-shadow .18s ease; }
+    .acciones-g button:active { transform: scale(.94); }
+    .acciones-g button .c { transition: transform .25s ease; }
+    .acciones-g button:hover .c { transform: rotate(-8deg) scale(1.08); }
+    .nota-n { transition: transform .18s ease; } .nota-n:active { transform: scale(.97); }
+    .cuota .boton-b, .btn { transition: transform .15s ease, opacity .15s ease; } .cuota .boton-b:active, .btn:active { transform: scale(.96); }
+    .tabbar { animation: subir .5s ease .4s both; }
+    .tabbar button.activo span { animation: saltito .4s ease; }
+    .tabbar button span { transition: transform .2s ease; }
+    section:not(#menu):not(.oculto) .caja, #hecho:not(.oculto) { animation: subir .4s ease both; }
+    #hecho:not(.oculto) .ico { animation: rebote .6s ease .1s both; }
+    #entrar:not(.oculto) .caja { animation: subir .5s cubic-bezier(.2,.7,.2,1) both; }
+    header img { animation: rebote .6s ease both; }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .revela { opacity: 1; transform: none; } }
     .salir2 { display: block; margin: 8px auto 0; background: none; border: 0; color: #999; font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
     @media print { body > *:not(#justificante) { display: none !important; } #justificante { display: block !important; font-family: Arial, sans-serif; } }
   </style>
@@ -191,18 +242,18 @@
     </div>
     <div class="zona">
       <div class="pend-g oculto" id="t-pend"></div>
-      <div class="card partido" id="c-prox"></div>
-      <div class="card cuota" id="c-cuota"></div>
-      <div class="card ticket" id="c-pase"></div>
-      <div class="card" id="c-liga"></div>
+      <div class="card partido revela" id="c-prox"></div>
+      <div class="card cuota revela" id="c-cuota"></div>
+      <div class="card ticket revela" id="c-pase"></div>
+      <div class="card revela" id="c-liga"></div>
       <div class="titulo-z" id="sec-gestiones">Mis gestiones</div>
-      <div class="acciones-g">
+      <div class="acciones-g revela">
         <button data-ir="cuenta"><div class="c">🏦</div>Cambiar cuenta</button>
         <button data-ir="personas"><div class="c">👨‍👩‍👧</div>Personas</button>
         <button data-ir="baja" id="op-baja"><div class="c">👋</div>Darme de baja</button>
       </div>
       <div class="titulo-z">Noticias del Valencia</div>
-      <div class="carrusel" id="c-noticias"></div>
+      <div class="carrusel revela" id="c-noticias"></div>
       <button class="salir2" id="b-salir">Salir de mi página en este móvil</button>
     </div>
   </section>
@@ -264,6 +315,12 @@
 </nav>
 <div id="justificante"></div>
 <script>
+// actualización automática de la página
+const VERSION_MIPENA = 19;
+fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()).then(async (t) => {
+  const v = Number(t.trim()); let ya = null; try { ya = sessionStorage.getItem('mp_recargado'); } catch { /* nada */ }
+  if (v > VERSION_MIPENA && ya !== String(v)) { try { sessionStorage.setItem('mp_recargado', String(v)); } catch { /* nada */ } await fetch('mipena.html', { cache: 'reload' }).catch(() => {}); location.reload(); }
+}).catch(() => {});
 (() => {
   const URL_FN = 'https://ejxdgyrffengmkmpuvjh.supabase.co/functions/v1/gestion';
   const KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVqeGRneXJmZmVuZ21rbXB1dmpoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyODA0NjEsImV4cCI6MjExMTg1NjQ2MX0.m6wO0dhs46PGZoP1Ho21FmxE-enRTH2XTrC2AMUcwIQ';
@@ -287,6 +344,19 @@
     const el = document.getElementById(t.dataset.irSec); if (el) window.scrollTo({ top: t.dataset.irSec === 'sec-inicio' ? 0 : el.getBoundingClientRect().top + window.scrollY - 14, behavior: 'smooth' });
   });
   let reloj = null;
+  const observador = 'IntersectionObserver' in window ? new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('visto'); observador.unobserve(e.target); } }), { threshold: 0.15 }) : null;
+  function revelar() {
+    document.querySelectorAll('.revela').forEach((el, i) => {
+      if (!observador) { el.classList.add('visto'); return; }
+      el.classList.remove('visto'); el.style.transitionDelay = (i < 3 ? i * 0.09 : 0) + 's'; observador.observe(el);
+    });
+  }
+  function contar(el, objetivo, fmt) {
+    try { if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent = fmt(objetivo); return; } } catch { /* nada */ }
+    const t0 = performance.now(), dur = 900;
+    const paso = (t) => { const k = Math.min(1, (t - t0) / dur); el.textContent = fmt(objetivo * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(paso); };
+    requestAnimationFrame(paso);
+  }
   function cuentaAtras(f) {
     const ms = new Date(f) - Date.now(); if (ms <= 0) return null;
     return { d: Math.floor(ms / 86400000), h: Math.floor((ms % 86400000) / 3600000), m: Math.floor((ms % 3600000) / 60000) };
@@ -418,7 +488,12 @@
         <div class="cuenta" id="reloj"></div>
         ${p.bus ? `<div class="bus"><div class="ico">🚌</div><div><b>Salida ${esc(p.bus)} h</b><small>desde ${esc(p.lugar || 'la Estación (Muro de Alcoy)')}</small></div></div>` : ''}
         ${d.grupo && d.grupo.num === p.grupo ? '<div class="info-p">⭐ ¡Este partido le toca a tu grupo!</div>' : ''}`;
-      const pintarReloj = () => { const c = cuentaAtras(p.fecha); const el = $('#reloj'); if (!el) return; el.innerHTML = c ? `<div><b>${c.d}</b><span>días</span></div><div><b>${c.h}</b><span>horas</span></div><div><b>${c.m}</b><span>min</span></div>` : ''; el.style.display = c ? '' : 'none'; };
+      const pintarReloj = () => {
+        const c = cuentaAtras(p.fecha); const el = $('#reloj'); if (!el) return;
+        if (!c) { el.style.display = 'none'; return; }
+        if (!el.children.length) el.innerHTML = '<div><b data-k="d"></b><span>días</span></div><div><b data-k="h"></b><span>horas</span></div><div><b data-k="m"></b><span>min</span></div>';
+        el.querySelectorAll('b').forEach((b) => { const v = String(c[b.dataset.k]); if (b.textContent !== v) { if (b.textContent) { b.classList.remove('cambia'); void b.offsetWidth; b.classList.add('cambia'); } b.textContent = v; } });
+      };
       pintarReloj(); clearInterval(reloj); reloj = setInterval(pintarReloj, 30000);
     } else $('#c-prox').innerHTML = '<h3>Próximo en Mestalla</h3><div class="fecha-p">No hay partidos en casa programados.</div>';
 
@@ -427,12 +502,14 @@
     const cls = est === 'Cobrado' ? 'ok' : est === 'Devuelto' ? 'mal' : est === 'Pendiente' ? 'pend' : 'gris';
     $('#c-cuota').className = 'card cuota ' + cls;
     $('#c-cuota').innerHTML = `<h3><span>Cuota ${esc(d.temporada)}</span></h3>
-      <div class="importe">${d.personas ? eur(imp) : '—'}</div>
+      <div class="importe" id="importe">${d.personas ? eur(imp) : '—'}</div>
       <div class="estado">${est === 'Cobrado' ? '✅ Pagada' : est === 'Devuelto' ? '⚠️ Recibo devuelto' : est === 'Pendiente' ? '⏳ Pendiente de cobro' : est === 'No paga' ? 'No paga esta temporada' : 'Sin cuota'}</div>
       <div class="det">${d.personas ? `${d.personas} persona(s) × ${eur(d.precio)}` : ''}${est === 'Pendiente' ? ` · se cobrará en tu cuenta acabada en ${esc(d.iban.slice(-4))}` : ''}</div>
       ${est === 'Devuelto' ? `<div class="aviso-b">Puedes pagar por Bizum al tesorero${d.ibanPena ? ` o por transferencia a <b>${esc(d.ibanPena)}</b>` : ''}, indicando tu nombre.</div>` : ''}
       ${est === 'Cobrado' ? `<button class="boton-b" onclick="justificante('${esc(d.temporada)}')">⬇ Descargar justificante</button>` : ''}
       ${d.cuotas.filter((c) => c.temporada !== d.temporada && c.estado === 'Cobrado').length ? `<div class="anteriores">Anteriores: ${d.cuotas.filter((c) => c.temporada !== d.temporada && c.estado === 'Cobrado').slice(0, 3).map((c) => `<button onclick="justificante('${esc(c.temporada)}')">${esc(c.temporada)}</button>`).join(' · ')}</div>` : ''}`;
+
+    if (d.personas) contar($('#importe'), imp, eur);
 
     // pase
     if (d.grupo) {
@@ -455,6 +532,7 @@
     $('#t-mandato').textContent = d.mandato;
     $('#t-personas').innerHTML = d.personas ? `Ahora tienes <b>${d.personas} persona(s)</b> en ${esc(d.temporada)} (${eur(imp)}).` : `Temporada ${esc(d.temporada)}: ${eur(d.precio)} por persona.`;
     $('#n-pers').value = String(d.personas || 1); $('#t-total').textContent = `Cuota: ${eur((d.personas || 1) * d.precio)} por temporada`;
+    requestAnimationFrame(revelar);
   }
 
   async function cargar() {
