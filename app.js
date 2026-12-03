@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import {
   ESTADOS, esc, limpiarIban, ibanValido, ibanBonito, mascara, idAcreedor, eur, fecha, fechaHora, hoyIso, sello,
   xmlSepa, csv, urlWhatsapp, siguienteTemporada, nombrePila,
-} from './util.js?v=3';
+} from './util.js?v=4';
 
 const SUPABASE_URL = 'https://ejxdgyrffengmkmpuvjh.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVqeGRneXJmZmVuZ21rbXB1dmpoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyODA0NjEsImV4cCI6MjExMTg1NjQ2MX0.m6wO0dhs46PGZoP1Ho21FmxE-enRTH2XTrC2AMUcwIQ';
@@ -14,24 +14,46 @@ const S = {
   session: null, yo: null, admin: false,
   socios: [], priv: {}, temporadas: [], cuotas: [], bancos: [], config: {}, abonos: [], pins: {}, perfiles: [],
   historial: [], remesas: [], solicitudes: [],
-  temporadaVista: null, filtroSocios: 'activos', busca: '', verPin: {},
+  temporadaVista: null, filtroSocios: 'activos', busca: '', verPin: {}, filtroEstado: 'Todos', buscaTemp: '', futbol: null, pestPartidos: 'calendario',
 };
 
 // ======================================================================= utilidades de interfaz
-function aviso(txt, error = false) {
+function aviso(txt, error = false, deshacer = null) {
   const a = $('#aviso');
-  a.textContent = txt;
+  a.innerHTML = '';
+  const t = document.createElement('span'); t.textContent = txt; a.appendChild(t);
+  if (deshacer) {
+    const b = document.createElement('button'); b.textContent = 'Deshacer';
+    b.addEventListener('click', async () => { a.classList.add('oculto'); await deshacer(); });
+    a.appendChild(b);
+  }
   a.className = 'aviso' + (error ? ' error' : '');
   clearTimeout(aviso.t);
-  aviso.t = setTimeout(() => a.classList.add('oculto'), error ? 6000 : 3000);
+  aviso.t = setTimeout(() => a.classList.add('oculto'), error ? 6000 : deshacer ? 7000 : 3000);
 }
-function abrirModal(html) {
-  $('#modal-caja').innerHTML = html;
-  $('#modal').classList.remove('oculto');
+function abrirModal(html, clase = '') {
+  $('#modal').className = 'modal ' + clase;
+  $('#modal-caja').innerHTML = (clase === 'cajon' ? '<button class="cerrar-x" data-acc="cerrar" aria-label="Cerrar">×</button>' : '') + html;
   const f = $('#modal-caja').querySelector('input,select,textarea');
-  if (f) f.focus();
+  if (f && clase !== 'cajon') f.focus();
 }
-function cerrarModal() { $('#modal').classList.add('oculto'); $('#modal-caja').innerHTML = ''; }
+function cerrarModal() { $('#modal').className = 'modal oculto'; $('#modal-caja').innerHTML = ''; }
+// Ventana de confirmación propia (en lugar de la del navegador)
+function confirmar(texto, { si = 'Aceptar', no = 'Cancelar', peligro = false } = {}) {
+  return new Promise((resolve) => {
+    const d = $('#dialogo'), c = $('#dialogo-caja');
+    c.innerHTML = `<p></p><div class="acciones"><button class="btn gris" data-r="0"></button><button class="btn ${peligro ? 'rojo' : ''}" data-r="1"></button></div>`;
+    c.querySelector('p').textContent = texto;
+    c.querySelector('[data-r="0"]').textContent = no;
+    c.querySelector('[data-r="1"]').textContent = si;
+    d.classList.remove('oculto');
+    const fin = (v) => { d.classList.add('oculto'); c.innerHTML = ''; document.removeEventListener('keydown', tecla, true); resolve(v); };
+    const tecla = (e) => { if (e.key === 'Escape') { e.stopPropagation(); fin(false); } if (e.key === 'Enter') { e.preventDefault(); fin(true); } };
+    document.addEventListener('keydown', tecla, true);
+    c.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => fin(b.dataset.r === '1')));
+    c.querySelector('[data-r="1"]').focus();
+  });
+}
 $('#modal').addEventListener('mousedown', (e) => { if (e.target.id === 'modal') cerrarModal(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarModal(); });
 const val = (id) => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
@@ -65,7 +87,7 @@ function fallo(error) {
 async function registrar(tipo, socio = null, antes = null, despues = null) {
   await sb.from('historial').insert({ usuario: S.yo?.nombre || S.yo?.email, tipo, socio, antes, despues });
 }
-const volver = '<button class="volver" data-ir="inicio">◄ Inicio</button>';
+const volver = '';
 
 // ======================================================================= datos
 async function cargar() {
@@ -113,7 +135,8 @@ function stats(t) {
     nPendientes: cs.filter((c) => c.estado === 'Pendiente' && c.personas > 0).length,
   };
 }
-const etq = (e) => `<span class="etq e-${esc(String(e).split(' ')[0])}">${esc(e)}</span>`;
+const ICO_ESTADO = { 'Pendiente': '⏳', 'Cobrado': '✓', 'Devuelto': '↺', 'Pagado en mano': '✓', 'No paga': '–', 'Sin marcar': '?' };
+const etq = (e) => `<span class="etq e-${esc(String(e).split(' ')[0])}">${ICO_ESTADO[e] || ''} ${esc(e)}</span>`;
 
 function pintarCabecera() {
   $('#titulo').textContent = 'Peña Valencianista de Muro';
@@ -128,6 +151,49 @@ function pintarCabecera() {
 const VISTAS = {};
 function ir(v) { if (location.hash !== '#' + v) location.hash = v; else pintar(); }
 window.addEventListener('hashchange', () => pintar());
+const ICONOS = {
+  inicio: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+  socios: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.8c1.6.8 2.7 2.5 3 5.2"/>',
+  temporada: '<rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><path d="m8.5 14.5 2.2 2.2 4.8-4.7"/>',
+  partidos: '<circle cx="12" cy="12" r="9"/><path d="m12 7 4 3-1.5 4.6h-5L8 10z"/><path d="M12 7V3M16 10l3.8-1.3M14.5 14.6l2.4 3.4M9.5 14.6 7.1 18M8 10 4.2 8.7"/>',
+  devueltos: '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v4.5h4.5"/><path d="M12 8v4.5l3 1.8"/>',
+  remesa: '<rect x="2.5" y="5.5" width="19" height="13" rx="2"/><path d="M2.5 10h19M6.5 14.5h4"/>',
+  abonos: '<path d="M3 8.5a2 2 0 0 0 0 4v4.5a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-4.5a2 2 0 0 1 0-4V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1z" transform="translate(0 1.5)"/><path d="M14 5v15" stroke-dasharray="2 2.5"/>',
+  resumen: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  informes: '<path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4M10 12h6M10 16h6"/>',
+  historial: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
+  config: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  usuarios: '<rect x="4" y="10.5" width="16" height="10.5" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/>',
+  alta: '<circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c.8-3.6 3.4-5.5 6.5-5.5 1.4 0 2.6.4 3.6 1M18 14v6M15 17h6"/>',
+  descarga: '<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>',
+  cierre: '<rect x="4" y="10.5" width="16" height="10.5" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5M12 15v2"/>',
+  check: '<path d="m4 12.5 5 5L20 6.5"/>',
+};
+const svg = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONOS[n] || ''}</svg>`;
+function pintarMenu(v) {
+  const devs = S.cuotas.filter((c) => c.estado === 'Devuelto' && c.personas > 0).length;
+  const item = (id, txt, chapa = 0) => `<a href="#${id}" class="${v === id ? 'activo' : ''}">${svg(id)}<span>${txt}</span>${chapa ? `<span class="chapa">${chapa}</span>` : ''}</a>`;
+  $('#menu').innerHTML = `
+    ${item('inicio', 'Inicio')}
+    <div class="m-grupo">Gestión</div>
+    ${item('socios', 'Socios')}
+    ${item('temporada', 'Temporada')}
+    ${item('devueltos', 'Devueltos', devs)}
+    ${S.admin ? item('remesa', 'Remesa') : ''}
+    ${item('abonos', 'Abonos')}
+    <div class="m-grupo">Valencia CF</div>
+    ${item('partidos', 'Partidos')}
+    <div class="m-grupo">Informes</div>
+    ${item('resumen', 'Resumen')}
+    ${item('informes', 'Justificantes')}
+    ${item('historial', 'Historial')}
+    ${S.admin ? `<div class="m-grupo">Ajustes</div>${item('config', 'Configuración')}${item('usuarios', 'Usuarios', S.solicitudes.length)}` : ''}`;
+}
+function ajustarAltoCabecera() {
+  const h = $('#cabecera').offsetHeight;
+  if (h) document.documentElement.style.setProperty('--alto-cab', h + 'px');
+}
+window.addEventListener('resize', ajustarAltoCabecera);
 function pintar() {
   if (!S.yo) return;
   const v = location.hash.slice(1) || 'inicio';
@@ -135,9 +201,34 @@ function pintar() {
   const soloAdmin = ['remesa', 'config', 'usuarios'];
   if (soloAdmin.includes(v) && !S.admin) { location.hash = 'inicio'; return; }
   app.innerHTML = f();
+  pintarMenu(VISTAS[v] ? v : 'inicio');
+  $('#menu').classList.remove('abierto');
+  ajustarAltoCabecera();
   window.scrollTo(0, 0);
 }
+// Tablas ordenables: pulsar la cabecera de una columna
+function ordenarTabla(th) {
+  const tabla = th.closest('table'), tb = tabla.tBodies[0];
+  const idx = [...th.parentNode.children].indexOf(th);
+  const asc = !th.classList.contains('asc');
+  tabla.querySelectorAll('th').forEach((x) => x.classList.remove('asc', 'desc'));
+  th.classList.add(asc ? 'asc' : 'desc');
+  const valor = (tr) => {
+    const td = tr.children[idx];
+    if (!td) return '';
+    const inp = td.querySelector('input,select');
+    const t = (inp ? inp.value : td.textContent).trim();
+    const n = t.replace(/[€\s.]/g, '').replace(',', '.');
+    return /^-?\d+(\.\d+)?$/.test(n) ? Number(n) : t.toLowerCase();
+  };
+  const filas = [...tb.rows];
+  filas.sort((a, b) => { const x = valor(a), y = valor(b); const r = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'es'); return asc ? r : -r; });
+  filas.forEach((r) => tb.appendChild(r));
+}
 document.addEventListener('click', async (e) => {
+  const th = e.target.closest('th[data-orden]');
+  if (th) { ordenarTabla(th); return; }
+  if (!e.target.closest('.buscador-global')) $('#busca-res').classList.add('oculto');
   const n = e.target.closest('[data-ir]');
   if (n) { e.preventDefault(); ir(n.dataset.ir); return; }
   const a = e.target.closest('[data-acc]');
@@ -167,10 +258,11 @@ async function arrancar() {
   }
   S.yo = p; S.admin = p.rol === 'admin';
   document.body.classList.remove('modo-acceso');
-  $('.franja').classList.remove('oculto');
   $('#cabecera').classList.remove('oculto');
-  try { await cargar(); } catch (err) { app.innerHTML = `<div class="login"><h1>Error</h1><p>${esc(err.message)}</p></div>`; return; }
+  $('#menu').classList.remove('oculto');
+  try { await cargar(); } catch (err) { app.innerHTML = `<div class="tarjeta"><h1>Error</h1><p>${esc(err.message)}</p></div>`; return; }
   pintar();
+  cargarFutbol();
 }
 const ESCUDO_PUBLICO = `${SUPABASE_URL}/storage/v1/object/public/publico/escudo`;
 function marcoAcceso(tarjeta, sub = 'Gestión de socios, cuotas y abonos') {
@@ -189,7 +281,7 @@ function marcoAcceso(tarjeta, sub = 'Gestión de socios, cuotas y abonos') {
 }
 async function pantallaLogin() {
   $('#cabecera').classList.add('oculto');
-  $('.franja').classList.add('oculto');
+  $('#menu').classList.add('oculto');
   const { data: hay } = await sb.rpc('hay_admin');
   if (hay === false) {
     marcoAcceso(`<p class="acc-nota">Primera vez: crea tu usuario de administrador. Solo se puede hacer una vez.</p>
@@ -274,59 +366,188 @@ ACC.guardarPassPropia = async () => {
 };
 ACC.cerrar = () => cerrarModal();
 
+// ---------- tema claro / oscuro
+function aplicarTema(oscuro) {
+  document.body.classList.toggle('oscuro', oscuro);
+  try { localStorage.setItem('tema', oscuro ? 'oscuro' : 'claro'); } catch { /* sin almacenamiento */ }
+}
+try { if (localStorage.getItem('tema') === 'oscuro') document.body.classList.add('oscuro'); } catch { /* nada */ }
+$('#btn-tema').addEventListener('click', () => aplicarTema(!document.body.classList.contains('oscuro')));
+$('#btn-menu').addEventListener('click', () => $('#menu').classList.toggle('abierto'));
+
+// ---------- buscador global
+const busca = $('#busca-global'), buscaRes = $('#busca-res');
+let buscaSel = 0;
+function pintarBusqueda() {
+  const q = busca.value.trim().toLowerCase();
+  if (!q) { buscaRes.classList.add('oculto'); return; }
+  const r = S.socios.filter((s) => s.nombre.toLowerCase().includes(q) || String(s.num) === q).slice(0, 8);
+  buscaSel = Math.min(buscaSel, Math.max(0, r.length - 1));
+  buscaRes.innerHTML = r.length ? r.map((s, i) => `<button class="${i === buscaSel ? 'sel' : ''}" data-acc="abrirFicha" data-num="${s.num}"><span>${esc(s.nombre)}</span><small>nº ${s.num}${s.activo ? '' : ' · baja'}</small></button>`).join('')
+    : '<button disabled><span>Ningún socio coincide</span></button>';
+  buscaRes.classList.remove('oculto');
+}
+busca.addEventListener('input', () => { buscaSel = 0; pintarBusqueda(); });
+busca.addEventListener('focus', pintarBusqueda);
+busca.addEventListener('keydown', (e) => {
+  const bs = [...buscaRes.querySelectorAll('button[data-num]')];
+  if (e.key === 'ArrowDown') { e.preventDefault(); buscaSel = Math.min(buscaSel + 1, bs.length - 1); pintarBusqueda(); }
+  if (e.key === 'ArrowUp') { e.preventDefault(); buscaSel = Math.max(buscaSel - 1, 0); pintarBusqueda(); }
+  if (e.key === 'Enter' && bs[buscaSel]) { e.preventDefault(); bs[buscaSel].click(); }
+  if (e.key === 'Escape') { busca.value = ''; buscaRes.classList.add('oculto'); }
+});
+ACC.abrirFicha = (b) => { busca.value = ''; buscaRes.classList.add('oculto'); busca.blur(); ACC.editarSocio(b); };
+
+// ---------- app instalable
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+// ---------- partidos del Valencia (football-data.org a través del servidor)
+async function cargarFutbol(forzar = false) {
+  const r = await sb.functions.invoke('futbol', { body: { forzar } });
+  if (r.error) { S.futbol = { error: (await errorDe(r)) || 'error' }; }
+  else S.futbol = r.data;
+  const v = location.hash.slice(1) || 'inicio';
+  if (v === 'inicio' || v === 'partidos') pintar();
+}
+
 // ======================================================================= INICIO
+const vcfId = () => S.futbol?.equipo?.id;
+const esVcf = (e) => e && vcfId() && e.id === vcfId();
+function resultadoVcf(m) {
+  if (m.gl === null || m.gv === null) return null;
+  const casa = esVcf(m.local);
+  const a = casa ? m.gl : m.gv, b = casa ? m.gv : m.gl;
+  return a > b ? 'V' : a === b ? 'E' : 'D';
+}
+const imgEq = (e) => e?.crest && /^https:\/\//.test(e.crest) ? `<img src="${esc(e.crest)}" alt="" loading="lazy">` : '';
+function cuentaAtras(fecha) {
+  const ms = new Date(fecha) - Date.now();
+  if (ms < 0) return 'en juego o pendiente de resultado';
+  const d = Math.floor(ms / 86400000), h = Math.floor((ms % 86400000) / 3600000);
+  return d > 0 ? `faltan ${d} día${d > 1 ? 's' : ''} y ${h} h` : h > 0 ? `faltan ${h} h` : 'empieza en menos de una hora';
+}
+const fechaPartido = (f) => new Date(f).toLocaleString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+function tarjetaPartido() {
+  const F = S.futbol;
+  if (!F) return `<div class="tarjeta"><h2>Próximo partido</h2><p class="nota">Cargando partidos…</p></div>`;
+  if (F.error) return `<div class="tarjeta"><h2>Próximo partido</h2><p class="nota">${F.error === 'sin_clave' ? 'Falta configurar la clave de football-data.org.' : 'No se han podido cargar los partidos ahora mismo.'}</p></div>`;
+  const ps = [...(F.partidos || [])].sort((a, b) => new Date(a.fecha) - new Date(b.fecha));
+  const prox = ps.find((m) => ['SCHEDULED', 'TIMED', 'IN_PLAY', 'PAUSED'].includes(m.estado));
+  const jugados = ps.filter((m) => m.estado === 'FINISHED');
+  const ult = jugados[jugados.length - 1];
+  const racha = jugados.slice(-5).map((m) => `<span class="resultado r-${resultadoVcf(m)}">${resultadoVcf(m)}</span>`).join(' ');
+  const fila = (F.clasificacion || []).find((f) => esVcf(f.equipo));
+  return `<div class="tarjeta">
+    <div class="barra" style="margin-bottom:8px"><h2 style="margin:0;flex:1">${prox ? 'Próximo partido' : 'Partidos'}</h2>
+      ${fila ? `<span class="etq e-Pendiente">${fila.pos}º · ${fila.pts} pts</span>` : ''}<button class="enlace" data-ir="partidos">Ver todo</button></div>
+    ${prox ? `<div class="partido">
+      <div class="eq">${imgEq(prox.local)}${esc(prox.local?.nombre || '')}</div>
+      <div class="centro"><div class="nota">${esc(prox.competicion || '')}${prox.jornada ? ' · J' + prox.jornada : ''}</div>
+        <div class="cuando">${esc(fechaPartido(prox.fecha))}</div><div class="cuenta">${cuentaAtras(prox.fecha)}</div></div>
+      <div class="eq">${imgEq(prox.visitante)}${esc(prox.visitante?.nombre || '')}</div></div>` : '<p class="nota">No hay partidos programados.</p>'}
+    ${ult ? `<div class="barra" style="margin:14px 0 0;border-top:1px solid var(--borde);padding-top:12px">
+      <span class="nota" style="flex:1">Último: <b>${esc(ult.local?.nombre)} ${ult.gl}-${ult.gv} ${esc(ult.visitante?.nombre)}</b></span>
+      <span class="nota">Racha</span> ${racha}</div>` : ''}
+  </div>`;
+}
 VISTAS.inicio = () => {
   const t = activa(), st = stats(t.nombre);
   const malos = S.socios.filter((s) => s.activo && !s.iban_ok);
   const devTodos = S.cuotas.filter((c) => c.estado === 'Devuelto' && c.personas > 0);
-  const tile = (destino, txt, sub = '', accion = false, acc = null) =>
-    `<button class="tile${accion ? ' accion' : ''}" ${acc ? `data-acc="${acc}"` : `data-ir="${destino}"`}><span>${txt}</span><small>${sub}</small></button>`;
+  const activos = S.socios.filter((s) => s.activo).length;
+  const pct = (x) => (st.total ? (x / st.total) * 100 : 0);
   const alertas = [];
-  if (malos.length) alertas.push(`<div class="alerta roja">IBAN erróneo: ${malos.map((s) => esc(s.nombre)).join(', ')}. No entrarán en la remesa hasta corregirlo.</div>`);
-  if (devTodos.length) alertas.push(`<div class="alerta">Hay ${devTodos.length} recibo(s) devuelto(s) sin resolver.</div>`);
+  if (malos.length) alertas.push(`<div class="alerta roja">⚠ IBAN erróneo: ${malos.map((s) => esc(s.nombre)).join(', ')}. No entrará en la remesa hasta corregirlo.</div>`);
+  if (devTodos.length) alertas.push(`<div class="alerta">↺ Hay ${devTodos.length} recibo(s) devuelto(s) sin resolver. <button class="enlace" data-ir="devueltos">Ver</button></div>`);
   if (t.cerrada) alertas.push(`<div class="alerta">La temporada ${esc(t.nombre)} está cerrada. Crea la siguiente desde «Nueva temporada».</div>`);
   if (S.admin && S.solicitudes.length) alertas.push(`<div class="alerta">${S.solicitudes.length} solicitud(es) de acceso pendiente(s). <button class="enlace" data-ir="usuarios">Ver</button></div>`);
   if (S.admin && (!S.config.nombre_pena || !S.config.iban_pena || !S.config.acreedor_id))
     alertas.push(`<div class="alerta">Faltan datos de la peña para generar el fichero SEPA. <button class="enlace" data-ir="config">Completar</button></div>`);
-  const activos = S.socios.filter((s) => s.activo).length;
-  return `
-  <div class="kpis">
-    <div class="kpi"><div class="et">Temporada</div><div class="val">${esc(t.nombre)}</div></div>
-    <div class="kpi"><div class="et">Socios activos</div><div class="val">${activos}</div></div>
-    <div class="kpi"><div class="et">Total temporada</div><div class="val">${eur(st.total)}</div></div>
-    <div class="kpi"><div class="et">Cobrado</div><div class="val">${eur(st.cobrado)}</div></div>
-    <div class="kpi"><div class="et">Pendiente</div><div class="val">${eur(st.pendiente)}</div></div>
-    <div class="kpi"><div class="et">Devuelto</div><div class="val">${eur(st.devuelto)}</div></div>
-  </div>
-  <div class="alertas">${alertas.join('')}</div>
-  <div class="secciones">
-    <div class="seccion"><h3>Socios</h3><div class="botones">
-      ${tile('socios', 'Ver socios', `${activos} activos`)}
-      ${S.admin ? tile('', 'Alta de socio', 'nuevo', true, 'altaSocio') : ''}
-      ${tile('abonos', 'Abonos del club', `${S.abonos.length} abonos`)}
-    </div></div>
-    <div class="seccion"><h3>Temporada y cobros</h3><div class="botones">
-      ${tile('temporada', 'Temporada ' + esc(t.nombre), t.cerrada ? 'cerrada' : `${st.nPendientes} pendientes`)}
-      ${tile('devueltos', 'Devueltos y morosos', `${devTodos.length}`)}
-      ${S.admin ? tile('', 'Nueva temporada', esc(siguienteTemporada(S.temporadas[S.temporadas.length - 1].nombre)), true, 'nuevaTemporada') : ''}
-      ${S.admin && !t.cerrada ? tile('', 'Cerrar temporada', esc(t.nombre), true, 'cerrarTemporada') : ''}
-    </div></div>
-    ${S.admin ? `<div class="seccion"><h3>Remesa</h3><div class="botones">
-      ${tile('remesa', 'Remesa del banco', `${st.nPendientes} recibos · ${eur(st.pendiente)}`)}
-      ${tile('', 'Marcar remesa como cobrada', '', true, 'marcarCobrada')}
-    </div></div>` : ''}
-    <div class="seccion"><h3>Informes</h3><div class="botones">
-      ${tile('resumen', 'Resumen por temporada')}
-      ${tile('informes', 'Justificantes y listados', 'para imprimir o PDF')}
-      ${tile('historial', 'Historial', 'cambios y remesas')}
-    </div></div>
-    ${S.admin ? `<div class="seccion"><h3>Ajustes</h3><div class="botones">
-      ${tile('config', 'Configuración', 'peña, bancos, escudo')}
-      ${tile('usuarios', 'Usuarios', `${S.perfiles.length} con acceso`)}
-      ${tile('', 'Descargar copia en Excel', 'todos los datos', true, 'copiaExcel')}
-    </div></div>` : ''}
+  const acc = (ico, txt, sub, ir, accion = null) =>
+    `<button class="acceso-btn${accion ? ' accion' : ''}" ${accion ? `data-acc="${accion}"` : `data-ir="${ir}"`}>${svg(ico)}<b>${txt}</b><small>${sub}</small></button>`;
+  const hora = new Date().getHours();
+  const saludo = hora < 14 ? 'Buenos días' : hora < 21 ? 'Buenas tardes' : 'Buenas noches';
+  return `<div class="barra"><h1>${saludo}, ${esc(nombrePila(S.yo.nombre || S.yo.email))}</h1><span class="nota">Temporada ${esc(t.nombre)}</span></div>
+  ${alertas.join('')}
+  <div class="rejilla" style="margin-top:6px">
+    <div class="c-7">
+      <div class="tarjeta">
+        <div class="barra" style="margin-bottom:4px"><h2 style="margin:0;flex:1">Cuotas ${esc(t.nombre)}</h2><button class="enlace" data-ir="temporada">Abrir temporada</button></div>
+        <div class="kpis" style="margin:10px 0 4px">
+          <div class="kpi acento"><div class="et">Total</div><div class="val">${eur(st.total)}</div><div class="sub">${st.socios} socios · ${st.personas} personas</div></div>
+          <div class="kpi"><div class="et">Cobrado</div><div class="val ok">${eur(st.cobrado)}</div><div class="sub">${Math.round(pct(st.cobrado))}%</div></div>
+          <div class="kpi"><div class="et">Pendiente</div><div class="val">${eur(st.pendiente)}</div><div class="sub">${st.nPendientes} recibos</div></div>
+          <div class="kpi"><div class="et">Devuelto</div><div class="val ${st.devuelto ? 'mal' : ''}">${eur(st.devuelto)}</div><div class="sub">${st.nDevueltos} recibos</div></div>
+        </div>
+        <div class="progreso"><span style="width:${pct(st.cobrado)}%;background:#1e9e50"></span><span style="width:${pct(st.devuelto)}%;background:#c0392b"></span><span style="width:${pct(st.pendiente)}%;background:#f0b429"></span></div>
+        <div class="leyenda"><span style="--c:#1e9e50">Cobrado</span><span style="--c:#c0392b">Devuelto</span><span style="--c:#f0b429">Pendiente</span><span style="--c:var(--borde)">Sin marcar</span></div>
+      </div>
+      <div class="tarjeta"><h2>Accesos rápidos</h2><div class="accesos">
+        ${acc('socios', 'Socios', `${activos} activos`, 'socios')}
+        ${S.admin ? acc('alta', 'Alta de socio', 'nuevo socio', '', 'altaSocio') : ''}
+        ${acc('temporada', 'Temporada', `${st.nPendientes} pendientes`, 'temporada')}
+        ${S.admin ? acc('remesa', 'Remesa', `${st.nPendientes} recibos`, 'remesa') : ''}
+        ${S.admin ? acc('check', 'Marcar cobrada', 'tras cargar el banco', '', 'marcarCobrada') : ''}
+        ${acc('devueltos', 'Devueltos', `${devTodos.length} sin resolver`, 'devueltos')}
+        ${acc('abonos', 'Abonos', `${S.abonos.length} abonos`, 'abonos')}
+        ${acc('informes', 'Justificantes', 'imprimir o PDF', 'informes')}
+        ${S.admin ? acc('temporada', 'Nueva temporada', esc(siguienteTemporada(S.temporadas[S.temporadas.length - 1].nombre)), '', 'nuevaTemporada') : ''}
+        ${S.admin && !t.cerrada ? acc('cierre', 'Cerrar temporada', esc(t.nombre), '', 'cerrarTemporada') : ''}
+        ${S.admin ? acc('descarga', 'Copia en Excel', 'todos los datos', '', 'copiaExcel') : ''}
+      </div></div>
+    </div>
+    <div class="c-5">
+      ${tarjetaPartido()}
+      <div class="tarjeta"><h2>Últimos movimientos</h2>
+        ${S.historial.slice(0, 6).map((h) => `<div style="padding:7px 0;border-top:1px solid var(--borde);font-size:13.5px"><b>${esc(h.tipo)}</b>${h.socio ? ' · ' + esc(h.socio) : ''}<div class="nota peq">${fechaHora(h.fecha)}${h.usuario ? ' · ' + esc(h.usuario) : ''}</div></div>`).join('') || '<p class="nota">Sin movimientos.</p>'}
+        <div style="margin-top:8px"><button class="enlace" data-ir="historial">Ver historial</button></div>
+      </div>
+    </div>
   </div>`;
 };
+
+// ======================================================================= PARTIDOS
+VISTAS.partidos = () => {
+  const F = S.futbol;
+  if (!F) return `<div class="barra"><h1>Partidos del Valencia</h1></div><div class="tarjeta"><p class="nota">Cargando…</p></div>`;
+  if (F.error) return `<div class="barra"><h1>Partidos del Valencia</h1></div><div class="tarjeta"><p>${F.error === 'sin_clave'
+    ? 'Falta configurar la clave de football-data.org en el servidor.' : 'No se han podido cargar los partidos. Inténtalo más tarde.'}</p>
+    ${S.admin ? '<button class="btn" data-acc="refrescarFutbol">Reintentar</button>' : ''}</div>`;
+  const ps = [...(F.partidos || [])].sort((a, b) => new Date(a.fecha) - new Date(b.fecha));
+  const prox = ps.find((m) => ['SCHEDULED', 'TIMED', 'IN_PLAY', 'PAUSED'].includes(m.estado));
+  const jug = ps.filter((m) => m.estado === 'FINISHED');
+  const v = jug.filter((m) => resultadoVcf(m) === 'V').length, e = jug.filter((m) => resultadoVcf(m) === 'E').length, d = jug.filter((m) => resultadoVcf(m) === 'D').length;
+  const fila = (F.clasificacion || []).find((f) => esVcf(f.equipo));
+  const nom = (eq) => `<span class="${esVcf(eq) ? 'vcf' : ''}">${esc(eq?.nombre || '')}</span>`;
+  const cal = ps.map((m) => {
+    const r = resultadoVcf(m);
+    return `<div class="fila ${m === prox ? 'proximo' : ''}">
+      <div class="fec">${new Date(m.fecha).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}<br>${m.jornada ? 'J' + m.jornada : esc(m.competicion || '')}</div>
+      <div class="loc">${nom(m.local)} ${imgEq(m.local)}</div>
+      <div class="res">${m.gl !== null && m.gv !== null ? `${m.gl} - ${m.gv}` : `<span class="nota">${new Date(m.fecha).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}</span>`}</div>
+      <div class="vis">${imgEq(m.visitante)} ${nom(m.visitante)}</div>
+      <div>${r ? `<span class="resultado r-${r}">${r}</span>` : m.estado === 'POSTPONED' ? '<span class="nota peq">apl.</span>' : ''}</div></div>`;
+  }).join('');
+  const tabla = (F.clasificacion || []).map((f) => `<tr class="${esVcf(f.equipo) ? 'vcf' : ''}"><td class="num">${f.pos}</td>
+    <td><span style="display:inline-flex;align-items:center;gap:8px">${f.equipo?.crest ? `<img src="${esc(f.equipo.crest)}" alt="" style="width:20px;height:20px;object-fit:contain" loading="lazy">` : ''}${esc(f.equipo?.nombre || '')}</span></td>
+    <td class="num">${f.pj}</td><td class="num">${f.g}</td><td class="num">${f.e}</td><td class="num">${f.p}</td><td class="num">${f.gf}:${f.gc}</td><td class="num">${f.dg > 0 ? '+' : ''}${f.dg}</td><td class="num"><b>${f.pts}</b></td></tr>`).join('');
+  return `<div class="barra"><h1>Partidos del Valencia</h1>
+    <div class="pestanas"><button class="${S.pestPartidos === 'calendario' ? 'activo' : ''}" data-acc="pestPartidos" data-p="calendario">Calendario</button>
+      <button class="${S.pestPartidos === 'clasificacion' ? 'activo' : ''}" data-acc="pestPartidos" data-p="clasificacion">Clasificación</button></div></div>
+  <div class="kpis">
+    <div class="kpi acento"><div class="et">${esc(F.competicion?.nombre || 'Liga')}</div><div class="val">${fila ? fila.pos + 'º' : '—'}</div><div class="sub">${fila ? fila.pts + ' puntos' : F.enPrimera === false ? 'no está en la tabla' : ''}</div></div>
+    <div class="kpi"><div class="et">Jugados</div><div class="val">${jug.length}</div><div class="sub">${v}V · ${e}E · ${d}D</div></div>
+    <div class="kpi"><div class="et">Goles</div><div class="val">${fila ? fila.gf + ' : ' + fila.gc : '—'}</div><div class="sub">a favor : en contra</div></div>
+    <div class="kpi"><div class="et">Próximo</div><div class="val" style="font-size:16px">${prox ? esc(esVcf(prox.local) ? prox.visitante?.nombre : prox.local?.nombre) : '—'}</div><div class="sub">${prox ? esc(fechaPartido(prox.fecha)) + (esVcf(prox.local) ? ' · en casa' : ' · fuera') : ''}</div></div>
+  </div>
+  ${S.pestPartidos === 'clasificacion'
+    ? `<div class="tabla-env"><table><thead><tr><th class="num">#</th><th>Equipo</th><th class="num">PJ</th><th class="num">G</th><th class="num">E</th><th class="num">P</th><th class="num">Goles</th><th class="num">Dif</th><th class="num">Pts</th></tr></thead><tbody>${tabla}</tbody></table></div>`
+    : `<div class="tarjeta lista-partidos">${cal || '<p class="nota">Sin partidos.</p>'}</div>`}
+  <p class="nota">Datos de football-data.org · actualizado ${fechaHora(F.actualizado)}. Los resultados llegan con algo de retraso y solo incluye la liga.
+    ${S.admin ? '<button class="enlace" data-acc="refrescarFutbol">Actualizar ahora</button>' : ''}</p>`;
+};
+ACC.pestPartidos = (b) => { S.pestPartidos = b.dataset.p; pintar(); };
+ACC.refrescarFutbol = async () => { aviso('Actualizando partidos…'); await cargarFutbol(true); aviso('Partidos actualizados.'); };
 
 // ======================================================================= SOCIOS
 VISTAS.socios = () => {
@@ -339,7 +560,7 @@ VISTAS.socios = () => {
   const filas = lista.map((s) => {
     const ib = ibanDe(s);
     const bc = banco(s.entidad);
-    return `<tr class="${S.admin ? 'clic' : ''} ${s.activo ? '' : 'baja'}" ${S.admin ? `data-acc="editarSocio" data-num="${s.num}"` : ''}>
+    return `<tr class="clic ${s.activo ? '' : 'baja'}" data-acc="editarSocio" data-num="${s.num}">
       <td class="num">${s.num}</td><td><b>${esc(s.nombre)}</b>${s.observaciones ? `<div class="nota peq">${esc(s.observaciones)}</div>` : ''}</td>
       <td class="mono">${esc(S.admin ? ibanBonito(ib) : s.iban_mask || '')}${S.admin && cuentas[ib] > 1 ? ' <span class="etq e-Pendiente">compartida</span>' : ''}</td>
       <td>${esc(bc ? bc.banco : s.entidad || '')}</td>
@@ -355,8 +576,8 @@ VISTAS.socios = () => {
       ${['activos', 'bajas', 'todos'].map((f) => `<option value="${f}" ${S.filtroSocios === f ? 'selected' : ''}>${f[0].toUpperCase() + f.slice(1)}</option>`).join('')}
     </select>
     ${S.admin ? '<button class="btn" data-acc="altaSocio">+ Alta de socio</button>' : ''}</div>
-    ${S.admin ? '<p class="nota">Pulsa en un socio para ver su ficha, cambiar datos o darle de baja.</p>' : '<p class="nota">Los IBAN aparecen ocultos. Solo el administrador puede hacer cambios.</p>'}
-    <div class="tabla-env"><table><thead><tr><th class="num">Nº</th><th>Nombre</th><th>IBAN</th><th>Banco</th><th class="cen">IBAN</th><th>Mandato</th><th>Firma</th><th>Estado</th>${S.admin ? '<th>Teléfono</th>' : ''}</tr></thead>
+    <p class="nota">${S.admin ? 'Pulsa en un socio para ver su ficha, cambiar datos o darle de baja.' : 'Pulsa en un socio para ver su ficha. Los IBAN aparecen ocultos.'} Pulsa en una columna para ordenar.</p>
+    <div class="tabla-env"><table><thead><tr><th class="num" data-orden>Nº</th><th data-orden>Nombre</th><th>IBAN</th><th data-orden>Banco</th><th class="cen" data-orden>IBAN</th><th data-orden>Mandato</th><th>Firma</th><th data-orden>Estado</th>${S.admin ? '<th>Teléfono</th>' : ''}</tr></thead>
     <tbody>${filas || '<tr><td colspan="9">Ningún socio coincide.</td></tr>'}</tbody></table></div>`;
 };
 TECLEO.buscar = (el) => {
@@ -407,7 +628,7 @@ ACC.guardarAlta = async (b) => {
   if (S.socios.some((s) => s.nombre === nombre)) return aviso('Ya hay un socio con ese nombre.', true);
   if (!ibanValido(iban)) return aviso('El IBAN no es correcto.', true);
   const otro = S.socios.find((x) => S.priv[x.num]?.iban === iban);
-  if (otro && !confirm(`Ese IBAN ya lo usa ${otro.nombre}. ¿Pagan desde la misma cuenta?`)) return;
+  if (otro && !(await confirmar(`Ese IBAN ya lo usa ${otro.nombre}. ¿Pagan desde la misma cuenta?`))) return;
   b.disabled = true;
   const num = Math.max(0, ...S.socios.map((s) => s.num)) + 1;
   const mand = 'CL' + String(Math.max(0, ...S.socios.map((s) => Number(String(s.mandato_ref || '').replace(/\D/g, '')) || 0)) + 1).padStart(3, '0');
@@ -423,6 +644,7 @@ ACC.guardarAlta = async (b) => {
 };
 ACC.editarSocio = (el) => {
   const s = socio(Number(el.dataset.num));
+  if (!S.admin) return fichaLectura(s);
   const hist = S.cuotas.filter((c) => c.socio_num === s.num).sort((a, b) => a.temporada.localeCompare(b.temporada));
   const ab = S.abonos.filter((a) => a.socio_num === s.num);
   abrirModal(`<h2>Nº ${s.num} · ${esc(s.nombre)}</h2>
@@ -435,16 +657,27 @@ ACC.editarSocio = (el) => {
     <div class="acciones">
       ${s.activo ? `<button class="btn rojo" data-acc="bajaSocio" data-num="${s.num}">Dar de baja</button>` : `<button class="btn negro" data-acc="reactivarSocio" data-num="${s.num}">Reactivar</button>`}
       <span style="flex:1"></span>
-      <button class="btn gris" data-acc="cerrar">Cancelar</button><button class="btn" data-acc="guardarSocio" data-num="${s.num}">Guardar cambios</button></div>`);
+      <button class="btn gris" data-acc="cerrar">Cancelar</button><button class="btn" data-acc="guardarSocio" data-num="${s.num}">Guardar cambios</button></div>`, 'cajon');
   TECLEO.ibanForm($('#f-iban'));
 };
+function fichaLectura(s) {
+  const hist = S.cuotas.filter((c) => c.socio_num === s.num).sort((a, b) => a.temporada.localeCompare(b.temporada));
+  const ab = S.abonos.filter((a) => a.socio_num === s.num);
+  abrirModal(`<h2>Nº ${s.num} · ${esc(s.nombre)}</h2>
+    <p class="nota">${s.activo ? 'Activo' : 'De baja desde ' + esc(s.baja_temporada || '')} · alta ${esc(s.alta_temporada || '')} · IBAN ${esc(s.iban_mask || '—')} ${s.iban_ok ? '<span class="ok">✓</span>' : '<span class="mal">✗</span>'}</p>
+    ${s.observaciones ? `<p class="nota">${esc(s.observaciones)}</p>` : ''}
+    <h2>Cuotas</h2><div class="tabla-env"><table><thead><tr><th>Temporada</th><th class="cen">Personas</th><th class="num">Importe</th><th>Estado</th></tr></thead><tbody>
+    ${hist.map((c) => `<tr><td>${esc(c.temporada)}</td><td class="cen">${c.personas}</td><td class="num">${eur(importe(c))}</td><td>${etq(c.estado)}</td></tr>`).join('') || '<tr><td colspan="4">Sin cuotas</td></tr>'}
+    </tbody></table></div>
+    ${ab.length ? `<p class="nota">Abonos a su nombre: ${ab.map((a) => esc(a.titular) + ' (' + esc(a.num_abonado) + ')').join(', ')}</p>` : ''}`, 'cajon');
+}
 ACC.guardarSocio = async (b) => {
   const s = socio(Number(b.dataset.num)), p = S.priv[s.num] || {};
   const nombre = val('f-nombre').toUpperCase().replace(/\s+/g, ' ');
   const iban = limpiarIban(val('f-iban'));
   if (!nombre) return aviso('Falta el nombre.', true);
   if (nombre !== s.nombre && S.socios.some((x) => x.nombre === nombre)) return aviso('Ya hay un socio con ese nombre.', true);
-  if (iban && !ibanValido(iban) && !confirm('El IBAN no es correcto. ¿Guardarlo igualmente? No entrará en la remesa.')) return;
+  if (iban && !ibanValido(iban) && !(await confirmar('El IBAN no es correcto. ¿Guardarlo igualmente? No entrará en la remesa.'))) return;
   b.disabled = true;
   let r = await sb.from('socios').update({ nombre, mandato_fecha: val('f-firma') || null, observaciones: val('f-obs') || null }).eq('num', s.num);
   if (fallo(r.error)) { b.disabled = false; return; }
@@ -456,11 +689,11 @@ ACC.guardarSocio = async (b) => {
 };
 ACC.bajaSocio = async (b) => {
   const s = socio(Number(b.dataset.num)), t = activa();
-  if (!confirm(`¿Dar de baja a ${s.nombre}? Se conserva su ficha y su histórico.`)) return;
+  if (!(await confirmar(`¿Dar de baja a ${s.nombre}? Se conserva su ficha y su histórico.`))) return;
   let r = await sb.from('socios').update({ activo: false, baja_temporada: t.nombre }).eq('num', s.num);
   if (fallo(r.error)) return;
   const c = S.cuotas.find((x) => x.socio_num === s.num && x.temporada === t.nombre);
-  if (c && c.estado === 'Pendiente' && !t.cerrada && confirm(`Tiene la cuota de ${t.nombre} pendiente. ¿Se la quito para que no se le cobre?`))
+  if (c && c.estado === 'Pendiente' && !t.cerrada && (await confirmar(`Tiene la cuota de ${t.nombre} pendiente. ¿Se la quito para que no se le cobre?`)))
     await sb.from('cuotas').update({ personas: 0, estado: 'No paga' }).eq('id', c.id);
   await registrar('Baja', s.nombre, 'Activo', 'Baja ' + t.nombre);
   cerrarModal(); await cargar(); pintar(); aviso(`${s.nombre} dado de baja.`);
@@ -482,9 +715,14 @@ ACC.reactivarSocio = async (b) => {
 VISTAS.temporada = () => {
   const tn = S.temporadaVista && temp(S.temporadaVista) ? S.temporadaVista : activa().nombre;
   const t = temp(tn), st = stats(tn), edit = S.admin && !t.cerrada;
-  const cs = cuotasDe(tn).map((c) => ({ ...c, s: socio(c.socio_num) })).sort((a, b) => a.s.nombre.localeCompare(b.s.nombre, 'es'));
+  const todas = cuotasDe(tn).map((c) => ({ ...c, s: socio(c.socio_num) })).sort((a, b) => a.s.nombre.localeCompare(b.s.nombre, 'es'));
+  const cuenta = (e) => todas.filter((c) => c.estado === e).length;
+  const qb = S.buscaTemp.toLowerCase();
+  const cs = todas.filter((c) => (S.filtroEstado === 'Todos' || c.estado === S.filtroEstado) && (!qb || c.s.nombre.toLowerCase().includes(qb)));
+  const chips = ['Todos', ...ESTADOS.filter((e) => cuenta(e))].map((e) =>
+    `<button class="chip ${S.filtroEstado === e ? 'activo' : ''}" data-acc="filtroEstado" data-e="${esc(e)}">${e === 'Todos' ? 'Todos' : (ICO_ESTADO[e] || '') + ' ' + esc(e)}<b>${e === 'Todos' ? todas.length : cuenta(e)}</b></button>`).join('');
   const filas = cs.map((c) => `<tr>
-    <td><b>${esc(c.s.nombre)}</b> <span class="nota">nº ${c.s.num}</span></td>
+    <td><button class="enlace" style="color:inherit;text-align:left" data-acc="editarSocio" data-num="${c.s.num}"><b>${esc(c.s.nombre)}</b></button> <span class="nota">nº ${c.s.num}</span></td>
     <td class="cen">${edit ? `<input class="celda n" type="number" min="0" max="20" value="${c.personas}" data-cambio="personas" data-id="${c.id}">` : c.personas}</td>
     <td class="num">${eur(importe(c))}</td>
     <td>${edit ? `<select class="celda" data-cambio="estado" data-id="${c.id}">${ESTADOS.map((e) => `<option ${e === c.estado ? 'selected' : ''}>${e}</option>`).join('')}</select>` : etq(c.estado)}</td>
@@ -508,23 +746,39 @@ VISTAS.temporada = () => {
     ${edit && t.activa ? '<button class="btn" data-acc="marcarCobrada">Marcar remesa como cobrada</button>' : ''}
     ${!t.cerrada ? `<button class="btn" data-acc="cerrarTemporada" data-t="${esc(tn)}">Cerrar temporada</button>` : `<button class="btn gris" data-acc="reabrir" data-t="${esc(tn)}">Reabrir temporada</button>`}
   </div>` : ''}
-  ${t.cerrada ? `<p class="nota">Temporada cerrada el ${fechaHora(t.cerrada_en)}: solo lectura.</p>` : S.admin ? '<p class="nota">Los cambios se guardan solos. Solo van a la remesa los recibos en «Pendiente».</p>' : ''}
-  <div class="tabla-env"><table><thead><tr><th>Socio</th><th class="cen">Personas</th><th class="num">Importe</th><th>Estado</th><th>Observaciones</th><th class="cen">IBAN</th>${edit ? '<th></th>' : ''}</tr></thead>
+  ${t.cerrada ? `<p class="nota">Temporada cerrada el ${fechaHora(t.cerrada_en)}: solo lectura.</p>` : S.admin ? '<p class="nota">Los cambios se guardan solos (y se pueden deshacer). Solo van a la remesa los recibos en «Pendiente».</p>' : ''}
+  <div class="barra"><div class="chips" style="flex:1">${chips}</div><input type="search" class="buscador" placeholder="Filtrar por nombre" value="${esc(S.buscaTemp)}" data-tecleo="buscaTemp"></div>
+  <div class="tabla-env"><table><thead><tr><th data-orden>Socio</th><th class="cen" data-orden>Personas</th><th class="num" data-orden>Importe</th><th data-orden>Estado</th><th>Observaciones</th><th class="cen" data-orden>IBAN</th>${edit ? '<th></th>' : ''}</tr></thead>
   <tbody>${filas || '<tr><td colspan="7">Sin socios en esta temporada.</td></tr>'}</tbody></table></div>`;
 };
-CAMBIO.verTemporada = (el) => { S.temporadaVista = el.value; pintar(); };
+CAMBIO.verTemporada = (el) => { S.temporadaVista = el.value; S.filtroEstado = 'Todos'; pintar(); };
+ACC.filtroEstado = (b) => { S.filtroEstado = b.dataset.e; pintar(); };
+TECLEO.buscaTemp = (el) => {
+  S.buscaTemp = el.value; const pos = el.selectionStart; pintar();
+  const n = app.querySelector('input[data-tecleo="buscaTemp"]'); n.focus(); n.setSelectionRange(pos, pos);
+};
 async function actualizarCuota(id, cambios) {
   const { error } = await sb.from('cuotas').update(cambios).eq('id', id);
   if (fallo(error)) return false;
   Object.assign(S.cuotas.find((c) => c.id === id), cambios);
   return true;
 }
-CAMBIO.personas = async (el) => { const n = Math.max(0, Math.min(20, Number(el.value) || 0)); if (await actualizarCuota(Number(el.dataset.id), { personas: n })) { pintar(); aviso('Guardado.'); } };
-CAMBIO.estado = async (el) => { if (await actualizarCuota(Number(el.dataset.id), { estado: el.value })) { pintar(); aviso('Guardado.'); } };
+function conDeshacer(id, cambios, texto) {
+  const c = S.cuotas.find((x) => x.id === id);
+  const antes = Object.fromEntries(Object.keys(cambios).map((k) => [k, c[k]]));
+  return async () => {
+    if (await actualizarCuota(id, cambios)) {
+      pintar();
+      aviso(texto, false, async () => { if (await actualizarCuota(id, antes)) { pintar(); aviso('Cambio deshecho.'); } });
+    }
+  };
+}
+CAMBIO.personas = async (el) => { const n = Math.max(0, Math.min(20, Number(el.value) || 0)); const id = Number(el.dataset.id); await conDeshacer(id, { personas: n }, `${socio(S.cuotas.find((x) => x.id === id).socio_num).nombre}: ${n} persona(s).`)(); };
+CAMBIO.estado = async (el) => { const id = Number(el.dataset.id); await conDeshacer(id, { estado: el.value }, `${socio(S.cuotas.find((x) => x.id === id).socio_num).nombre}: ${el.value}.`)(); };
 CAMBIO.obsCuota = async (el) => { if (await actualizarCuota(Number(el.dataset.id), { observaciones: el.value.trim() || null })) aviso('Guardado.'); };
 ACC.quitarCuota = async (el) => {
   const c = S.cuotas.find((x) => x.id === Number(el.dataset.id));
-  if (!confirm(`¿Quitar a ${socio(c.socio_num).nombre} de la temporada ${c.temporada}?`)) return;
+  if (!(await confirmar(`¿Quitar a ${socio(c.socio_num).nombre} de la temporada ${c.temporada}?`))) return;
   const { error } = await sb.from('cuotas').delete().eq('id', c.id);
   if (fallo(error)) return;
   await registrar('Quitado de temporada', socio(c.socio_num).nombre, c.temporada);
@@ -548,7 +802,7 @@ ACC.guardarCuota = async (b) => {
 ACC.marcarCobrada = async () => {
   const t = activa(), st = stats(t.nombre);
   if (!st.nPendientes) return aviso('No hay recibos pendientes.');
-  if (!confirm(`Se marcarán como «Cobrado» los ${st.nPendientes} recibos pendientes de ${t.nombre} (${eur(st.pendiente)}), salvo los que tengan el IBAN mal.\n\nHazlo cuando el banco haya cargado la remesa. Después marca los devueltos.`)) return;
+  if (!(await confirmar(`Se marcarán como «Cobrado» los ${st.nPendientes} recibos pendientes de ${t.nombre} (${eur(st.pendiente)}), salvo los que tengan el IBAN mal.\n\nHazlo cuando el banco haya cargado la remesa. Después marca los devueltos.`))) return;
   const { data, error } = await sb.rpc('marcar_cobrada', { p_temp: t.nombre });
   if (fallo(error)) return;
   await cargar(); pintar(); aviso(`${data} recibos marcados como cobrados.`);
@@ -608,7 +862,7 @@ ACC.confirmarCierre = async (b) => {
   imprimir(informeCierre(tn));
 };
 ACC.reabrir = async (el) => {
-  if (!confirm(`¿Reabrir la temporada ${el.dataset.t}? Se podrá volver a modificar.`)) return;
+  if (!(await confirmar(`¿Reabrir la temporada ${el.dataset.t}? Se podrá volver a modificar.`))) return;
   const { error } = await sb.rpc('reabrir_temporada', { p_temp: el.dataset.t });
   if (fallo(error)) return;
   await cargar(); pintar();
@@ -709,7 +963,7 @@ ACC.exportar = async (b) => {
     descargar(`Remesa_${t.nombre}_${sello()}.csv`, csv([cab, ...filas]), 'text/csv;charset=utf-8'); formato = 'CSV';
   } else {
     const c = S.config;
-    if (!confirm(`Generar el fichero SEPA: ${rs.length} recibos, ${eur(total)}, cobro el ${fecha(c.fecha_cobro)}.\n\n¿Continuar?`)) return;
+    if (!(await confirmar(`Generar el fichero SEPA: ${rs.length} recibos, ${eur(total)}, cobro el ${fecha(c.fecha_cobro)}.\n\n¿Continuar?`))) return;
     const x = xmlSepa({ nombrePena: c.nombre_pena, ibanPena: c.iban_pena, bicPena: banco(limpiarIban(c.iban_pena).slice(4, 8))?.bic || '',
       acreedor: String(c.acreedor_id).toUpperCase().replace(/\s/g, ''), fechaCobro: c.fecha_cobro, version: c.formato_xml || 'pain.008.001.08',
       temporada: t.nombre, recibos: rs });
@@ -806,7 +1060,7 @@ ACC.guardarAbono = async (b) => {
 };
 ACC.borrarAbono = async (b) => {
   const a = S.abonos.find((x) => x.id === Number(b.dataset.id));
-  if (!confirm(`¿Borrar el abono de ${a.titular}?`)) return;
+  if (!(await confirmar(`¿Borrar el abono de ${a.titular}?`))) return;
   const { error } = await sb.from('abonos').delete().eq('id', a.id);
   if (fallo(error)) return;
   await registrar('Abono borrado', a.titular, a.num_abonado);
@@ -856,11 +1110,11 @@ VISTAS.informes = () => {
     <div class="acciones"><button class="btn" data-acc="informeCierre">Imprimir / guardar PDF</button></div></div>
   <p class="nota">Al imprimir, elige «Guardar como PDF» como impresora para obtener el archivo.</p>`;
 };
-ACC.justificante = () => {
+ACC.justificante = async () => {
   const s = socio(Number(val('j-socio'))), tn = val('j-temp');
   const c = S.cuotas.find((x) => x.socio_num === s.num && x.temporada === tn);
   if (!c || !c.personas) return aviso(`${s.nombre} no tiene cuota en ${tn}.`, true);
-  if (!['Cobrado', 'Pagado en mano'].includes(c.estado) && !confirm(`En ${tn} la cuota figura como «${c.estado}», no como pagada. ¿Generar igualmente?`)) return;
+  if (!['Cobrado', 'Pagado en mano'].includes(c.estado) && !(await confirmar(`En ${tn} la cuota figura como «${c.estado}», no como pagada. ¿Generar igualmente?`))) return;
   const pena = S.config.nombre_pena || 'La peña';
   const d = new Date(), mes = d.toLocaleDateString('es-ES', { month: 'long' });
   imprimir(`<div class="doc"><h1>JUSTIFICANTE DE PAGO DE CUOTA</h1><div class="sub">${esc(S.config.nombre_pena || 'Peña Valencianista de Muro')}</div>
@@ -968,7 +1222,7 @@ CAMBIO.tempConcepto = async (el) => {
   if (!fallo(error)) { await cargar(); aviso('Concepto guardado.'); }
 };
 ACC.activarTemp = async (el) => {
-  if (!confirm(`¿Hacer activa la temporada ${el.dataset.t}? La remesa y la portada pasarán a usarla.`)) return;
+  if (!(await confirmar(`¿Hacer activa la temporada ${el.dataset.t}? La remesa y la portada pasarán a usarla.`))) return;
   let r = await sb.from('temporadas').update({ activa: false }).eq('activa', true);
   if (fallo(r.error)) return;
   r = await sb.from('temporadas').update({ activa: true }).eq('nombre', el.dataset.t);
@@ -988,7 +1242,7 @@ ACC.nuevoBanco = async () => {
   await cargar(); pintar(); aviso('Banco añadido.');
 };
 ACC.borrarBanco = async (el) => {
-  if (!confirm(`¿Borrar el banco ${el.dataset.c}?`)) return;
+  if (!(await confirmar(`¿Borrar el banco ${el.dataset.c}?`))) return;
   const { error } = await sb.from('bancos').delete().eq('codigo', el.dataset.c);
   if (!fallo(error)) { await cargar(); pintar(); }
 };
@@ -1041,7 +1295,7 @@ ACC.guardarPassUsuario = async (b) => {
 };
 ACC.borrarUsuario = async (el) => {
   const p = S.perfiles.find((x) => x.user_id === el.dataset.id);
-  if (!confirm(`¿Quitar el acceso a ${p.nombre || p.email}?`)) return;
+  if (!(await confirmar(`¿Quitar el acceso a ${p.nombre || p.email}?`))) return;
   const r = await sb.functions.invoke('usuarios', { body: { accion: 'borrar', user_id: p.user_id } });
   const err = await errorDe(r);
   if (err) return aviso(err, true);

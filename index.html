@@ -2,32 +2,49 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0b0b0b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Tesorería PV Muro">
   <title>Tesorería Peña Valencianista de Muro</title>
-  <link rel="stylesheet" href="styles.css?v=3">
+  <link rel="manifest" href="manifest.json?v=4">
   <link rel="icon" type="image/png" href="escudo.png">
+  <link rel="apple-touch-icon" href="icono-192.png">
+  <link rel="stylesheet" href="styles.css?v=4">
 </head>
 <body>
   <header id="cabecera" class="cabecera oculto">
     <div class="cab-izq">
+      <button id="btn-menu" class="btn-icono solo-movil" aria-label="Menú">☰</button>
       <div id="escudo" class="escudo con-imagen" title="Escudo" style="background-image:url(escudo.png)"></div>
-      <div>
+      <div class="cab-textos">
         <div id="titulo" class="titulo">Peña Valencianista de Muro</div>
         <div class="subtitulo">Tesorería</div>
       </div>
     </div>
+    <div class="cab-centro">
+      <div class="buscador-global">
+        <input id="busca-global" type="search" placeholder="Buscar socio…" autocomplete="off" aria-label="Buscar socio">
+        <div id="busca-res" class="busca-res oculto"></div>
+      </div>
+    </div>
     <div class="cab-der">
       <span id="quien" class="quien"></span>
+      <button id="btn-tema" class="btn-icono" title="Modo claro / oscuro" aria-label="Cambiar tema">◐</button>
       <button id="btn-cuenta" class="btn-cab">Mi cuenta</button>
       <button id="btn-salir" class="btn-cab">Salir</button>
     </div>
   </header>
   <div class="franja"></div>
-  <main id="app"><div class="cargando">Cargando…</div></main>
+  <div class="layout">
+    <nav id="menu" class="menu oculto" aria-label="Secciones"></nav>
+    <main id="app"><div class="cargando">Cargando…</div></main>
+  </div>
   <div id="modal" class="modal oculto" role="dialog" aria-modal="true"><div class="modal-caja" id="modal-caja"></div></div>
+  <div id="dialogo" class="modal dialogo oculto" role="alertdialog" aria-modal="true"><div class="modal-caja" id="dialogo-caja"></div></div>
   <div id="aviso" class="aviso oculto"></div>
   <div id="imprimir" class="imprimir"></div>
-  <script type="module" src="app.js?v=3"></script>
+  <script type="module" src="app.js?v=4"></script>
 </body>
 </html>
