@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import {
   ESTADOS, esc, limpiarIban, ibanValido, ibanBonito, mascara, idAcreedor, eur, fecha, fechaHora, hoyIso, sello,
   xmlSepa, csv, urlWhatsapp, siguienteTemporada, nombrePila,
-} from './util.js?v=19';
+} from './util.js?v=20';
 
 const SUPABASE_URL = 'https://ejxdgyrffengmkmpuvjh.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVqeGRneXJmZmVuZ21rbXB1dmpoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyODA0NjEsImV4cCI6MjExMTg1NjQ2MX0.m6wO0dhs46PGZoP1Ho21FmxE-enRTH2XTrC2AMUcwIQ';
@@ -310,7 +310,7 @@ const DOMINIO_USUARIOS = '@pvmuro.local';
 const aCorreo = (u) => { const t = String(u || '').trim().toLowerCase(); return t.includes('@') ? t : t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9._-]/g, '') + DOMINIO_USUARIOS; };
 const verUsuario = (e) => String(e || '').endsWith(DOMINIO_USUARIOS) ? String(e).slice(0, -DOMINIO_USUARIOS.length) : e;
 // ---------- actualización automática: si hay versión nueva publicada, recarga sola
-const VERSION_APP = 19;
+const VERSION_APP = 20;
 (async () => {
   try {
     const v = Number((await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text())).trim());
@@ -821,7 +821,12 @@ ACC.copiarPases = async (b) => {
   const g = grupo(p.grupo);
   const extra = asigDe(p.id).filter((a) => a.persona).map((a) => a.persona);
   const lista = [...(g?.personas || []), ...extra].map((n, i) => `${i + 1}. ${n}`);
-  const txt = `🦇 PASES · Valencia - ${p.rival}\n${fechaPartido(p.fecha)} · Grupo ${p.grupo}\n\n${lista.join('\n')}\n\n¡Amunt Valencia!`;
+  const txt = `${WA_CABECERA}\n` +
+    `🎟️ *PASES · GRUPO ${p.grupo}*\n\n` +
+    `⚽ *VALENCIA CF* 🆚 *${mayus(p.rival)}*\n📅 ${fechaPartido(p.fecha)}\n\n` +
+    `👥 *Van al partido:*\n${lista.join('\n')}\n\n` +
+    (p.bus_salida ? `🚌 Autobús: *${p.bus_salida} h* · ${p.bus_lugar || LUGAR_BUS}\n\n` : '') +
+    `${WA_PIE}`;
   try { await navigator.clipboard.writeText(txt); aviso('Lista copiada. Pégala en el grupo de WhatsApp.'); }
   catch { abrirModal(`<h2>Lista de pases</h2><textarea rows="18" style="width:100%">${esc(txt)}</textarea>`); }
 };
@@ -930,13 +935,26 @@ VISTAS.partidos = () => {
 };
 // ---------- aviso de autobús por WhatsApp
 const LUGAR_BUS = 'la Estación (Muro de Alcoy)';
+// ---------- plantillas de WhatsApp
+const WA_LINEA = '━━━━━━━━━━━━━━━━';
+const WA_CABECERA = `🦇🧡🖤 *PEÑA VALENCIANISTA DE MURO* 🖤🧡🦇\n${WA_LINEA}`;
+const WA_PIE = `${WA_LINEA}\n🔥 *¡AMUNT VALENCIA!* 🔥`;
+const mayus = (t) => String(t || '').toUpperCase();
 function textoBus(d) {
   const f = new Date(d.fecha);
   const dia = f.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
   const horaPartido = d.horaPartido || (sinHora(d.fecha) ? 'por confirmar' : f.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }));
-  return `🚌 *AUTOBÚS PEÑA VALENCIANISTA DE MURO*\n\n` +
-    `⚽ *${d.local} - ${d.visitante}*\n📅 ${dia.charAt(0).toUpperCase() + dia.slice(1)}\n⏰ Hora del partido: ${horaPartido}\n\n` +
-    `📍 Salida: *${d.salida || '--:--'} h* desde ${d.lugar}` + (d.extra ? `\n\n${d.extra}` : '') + `\n\n¡Amunt Valencia! 🦇`;
+  const local = /^valencia/i.test(d.local) ? 'VALENCIA CF' : mayus(d.local), visit = /^valencia/i.test(d.visitante) ? 'VALENCIA CF' : mayus(d.visitante);
+  return `${WA_CABECERA}\n` +
+    `🚌 *¡NOS VAMOS A MESTALLA!* 🏟️\n\n` +
+    `⚽ *${local}* 🆚 *${visit}*\n` +
+    `📅 ${dia.charAt(0).toUpperCase() + dia.slice(1)}\n` +
+    `⏰ Partido: *${horaPartido}${/\d/.test(horaPartido) ? ' h' : ''}*\n\n` +
+    `🚏 *SALIDA DEL AUTOBÚS*\n` +
+    `👉 *${d.salida || '--:--'} h* · ${d.lugar}\n` +
+    (d.extra ? `\n📌 ${d.extra}\n` : '') +
+    `\n⏱️ _¡Puntualidad, que el autobús no espera!_\n` +
+    `${WA_PIE}`;
 }
 ACC.avisoBus = (b) => {
   const d = { local: b.dataset.l, visitante: b.dataset.v, fecha: b.dataset.f };
@@ -948,7 +966,7 @@ ACC.avisoBus = (b) => {
       ${conHora ? '' : '<div class="campo"><label>Hora del partido (aún sin confirmar)</label><input id="bus-hpart" type="time" step="300"></div>'}
       <div class="campo ancho"><label>Lugar de salida</label><input id="bus-lugar" value="${esc(LUGAR_BUS)}"></div>
       <div class="campo ancho"><label>Algo más (opcional: precio, plazas, apuntarse…)</label><input id="bus-extra" placeholder="Ej.: Apuntaos antes del jueves. 10 € ida y vuelta."></div>
-      <div class="campo ancho"><label>Así quedará el mensaje</label><textarea id="bus-txt" rows="11" readonly></textarea></div>
+      <div class="campo ancho"><label>Así quedará el mensaje</label><textarea id="bus-txt" rows="17" readonly></textarea></div>
     </div>
     ${S.admin ? `<div class="form"><div class="campo ancho"><label>Enlace del grupo de WhatsApp de la peña (opcional)</label>
       <input id="bus-grupo" value="${esc(S.ajustes.grupo_whatsapp || '')}" placeholder="https://chat.whatsapp.com/…"></div></div>` : ''}
@@ -1147,11 +1165,19 @@ ACC.guardarSocio = async (b) => {
 // ======================================================================= ALTAS POR FORMULARIO
 const urlAlta = () => location.origin + location.pathname.replace(/[^/]*$/, '') + 'alta.html';
 ACC.formularioAlta = () => {
-  const msg = `🦇 *PEÑA VALENCIANISTA DE MURO*\n\nPara hacerte socio, rellena este formulario desde el móvil (2 minutos):\n${urlAlta()}\n\nPon tus datos, la cuenta para domiciliar la cuota y firma con el dedo. ¡Amunt Valencia!`;
+  const msg = `${WA_CABECERA}\n` +
+    `🙌 *¡HAZTE SOCIO DE LA PEÑA!*\n\n` +
+    `Rellena el formulario desde el móvil, solo son *2 minutos* ⏱️\n\n` +
+    `👉 ${urlAlta()}\n\n` +
+    `📝 Tus datos y los de tu familia\n` +
+    `🏦 La cuenta para domiciliar la cuota (*${eur(activa().precio)}* por persona y temporada)\n` +
+    `✍️ Firma con el dedo… ¡y listo!\n\n` +
+    `🎟️ Pases para Mestalla · 🚌 Autobús · 🍻 Comidas y buen ambiente\n` +
+    `${WA_PIE}`;
   abrirModal(`<h2>📲 Formulario de alta</h2>
     <p>El nuevo socio rellena sus datos, su IBAN y firma la orden de domiciliación desde el móvil. A ti te llega aquí para revisarlo y aprobarlo con un botón.</p>
     <div class="form"><div class="campo ancho"><label>Enlace del formulario</label><input readonly value="${esc(urlAlta())}" onclick="this.select()"></div>
-    <div class="campo ancho"><label>Mensaje para enviar</label><textarea id="alta-msg" rows="7">${esc(msg)}</textarea></div></div>
+    <div class="campo ancho"><label>Mensaje para enviar</label><textarea id="alta-msg" rows="15">${esc(msg)}</textarea></div></div>
     <div class="acciones" style="flex-wrap:wrap">
       <button class="btn gris" data-acc="condicionesAlta">Condiciones y altas abiertas/cerradas</button><span style="flex:1"></span>
       <a class="btn gris" href="${esc(urlAlta())}" target="_blank" rel="noopener">Ver formulario</a>
@@ -1276,7 +1302,12 @@ ACC.enlaceGestion = async (b) => {
   if (fallo(r.error)) return;
   const url = urlGestion(token);
   const tel = S.priv[so.num]?.telefono;
-  const msg = `🦇 *PEÑA VALENCIANISTA DE MURO*\n\nHola ${nombrePila(so.nombre)}, esta es tu página personal de la peña:\n${url}\n\nAhí ves tu cuota, tu pase y los partidos, y puedes cambiar la cuenta del banco, el número de personas o pedir la baja. Es solo para ti, no lo compartas.`;
+  const msg = `${WA_CABECERA}\n` +
+    `👋 ¡Hola, *${nombrePila(so.nombre)}*!\n\n` +
+    `📲 Este es tu acceso directo a *Mi peña*:\n👉 ${url}\n\n` +
+    `🧾 Tu cuota y el justificante\n🎟️ Tu pase y tu grupo\n🚌 El autobús de cada partido\n⚙️ Cambiar tu cuenta o el nº de personas\n\n` +
+    `🔒 _Es personal: no lo compartas con nadie._\n` +
+    `${WA_PIE}`;
   abrirModal(`<h2>📲 Enlace de gestiones de ${esc(so.nombre)}</h2>
     <p>Con este enlace personal, ${esc(nombrePila(so.nombre))} puede cambiar su cuenta, el número de personas o pedir la baja. Te llegará aquí para aprobarlo.</p>
     <div class="form"><div class="campo ancho"><label>Mensaje</label><textarea id="ges-msg" rows="8">${esc(msg)}</textarea></div></div>
@@ -1285,10 +1316,25 @@ ACC.enlaceGestion = async (b) => {
     ${tel ? '' : '<p class="nota">Este socio no tiene teléfono guardado: elige el contacto en WhatsApp.</p>'}`);
 };
 ACC.enviarMiPena = () => {
-  const msg = `🦇 *PEÑA VALENCIANISTA DE MURO*\n\nYa tenéis vuestra página de socio *Mi peña*:\n${urlMiPena()}\n\nEntra con tu *primer apellido* y las *4 últimas cifras de la cuenta* donde te cobran la cuota. Solo la primera vez: después el móvil te recuerda.\n\nAhí verás tu cuota (y el justificante de pago), el partido que le toca a tu grupo, el autobús y las noticias, y podrás cambiar tu cuenta o el número de personas.\n\n¡Amunt Valencia!`;
+  const msg = `${WA_CABECERA}\n` +
+    `📲 *¡YA TENÉIS «MI PEÑA»!* 🎉\n` +
+    `Vuestra página de socio, siempre en el móvil 👇\n\n` +
+    `👉 ${urlMiPena()}\n\n` +
+    `🔐 *¿CÓMO ENTRO?*\n` +
+    `1️⃣ Tu *primer apellido*\n` +
+    `2️⃣ Las *4 últimas cifras* de la cuenta donde te cobran la cuota\n` +
+    `_Solo la primera vez: después el móvil te recuerda._\n\n` +
+    `✨ *¿QUÉ VAS A ENCONTRAR?*\n` +
+    `🧾 Tu cuota y el justificante de pago\n` +
+    `🎟️ El partido que le toca a tu grupo\n` +
+    `🚌 La hora del autobús\n` +
+    `📊 Cómo va el Valencia y las noticias\n` +
+    `📷 ¡Y puedes poner tu foto!\n\n` +
+    `💡 _Truco: guárdala en la pantalla de inicio y tendrás la app de la peña._\n` +
+    `${WA_PIE}`;
   abrirModal(`<h2>📲 «Mi peña» para todos los socios</h2>
     <p>Un solo mensaje al grupo de WhatsApp. Cada socio entra con su apellido y las 4 últimas cifras de su cuenta, y la primera vez deja su móvil.</p>
-    <div class="form"><div class="campo ancho"><label>Mensaje</label><textarea id="ges-msg" rows="12">${esc(msg)}</textarea></div></div>
+    <div class="form"><div class="campo ancho"><label>Mensaje</label><textarea id="ges-msg" rows="20">${esc(msg)}</textarea></div></div>
     <div class="acciones"><a class="btn gris" href="${esc(urlMiPena())}" target="_blank" rel="noopener">Ver la página</a><span style="flex:1"></span>
       <button class="btn gris" data-acc="copiarGes">Copiar</button>
       ${S.ajustes.grupo_whatsapp ? '<button class="btn" data-acc="miPenaGrupo">Enviar al grupo</button>' : '<button class="btn" data-acc="waGes">Enviar por WhatsApp</button>'}</div>`);

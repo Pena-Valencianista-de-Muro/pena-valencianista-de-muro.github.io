@@ -69,7 +69,17 @@
     .hero { position: relative; color: #fff; padding: 22px 18px 64px; background: linear-gradient(rgba(10,10,10,.55), rgba(10,10,10,.92)), url("foto-pena.jpg") center 30% / cover; border-radius: 0 0 26px 26px; }
     .hero-top { display: flex; align-items: center; gap: 10px; font-size: 12.5px; letter-spacing: .08em; color: #ee7f00; font-weight: 800; }
     .hero-top img { width: 34px; height: 34px; }
-    .hero h2 { font-size: 26px; margin: 18px 0 2px; color: #fff; }
+    .hero h2 { font-size: 24px; margin: 0 0 2px; color: #fff; }
+    .yo { display: flex; align-items: center; gap: 14px; margin-top: 18px; }
+    .avatar { position: relative; width: 72px; height: 72px; flex: none; border-radius: 50%; border: 3px solid #ee7f00; background: #222; color: #fff; font: inherit; font-size: 26px; font-weight: 800; cursor: pointer; padding: 0; overflow: visible; display: grid; place-items: center; box-shadow: 0 6px 18px rgba(0,0,0,.35); }
+    .avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+    .avatar i { position: absolute; right: -4px; bottom: -4px; width: 28px; height: 28px; border-radius: 50%; background: #ee7f00; display: grid; place-items: center; font-style: normal; font-size: 14px; border: 2px solid #111; }
+    .avatar.subiendo { opacity: .6; }
+    .foto-menu { position: absolute; left: 18px; right: 18px; top: 108px; z-index: 30; background: #fff; border-radius: 16px; padding: 6px; box-shadow: 0 12px 30px rgba(0,0,0,.35); display: flex; flex-direction: column; }
+    .foto-menu button { background: none; border: 0; padding: 13px; font: inherit; font-size: 15px; font-weight: 700; text-align: left; color: #111; border-radius: 10px; cursor: pointer; }
+    .foto-menu button:active { background: #f2f2f2; }
+    #foto-quitar { color: #b3261e; } #foto-cerrar { color: #777; }
+    body.panel .avatar { animation: rebote .6s ease .15s both; }
     .hero .sub { font-size: 14px; color: #ddd; }
     .hero .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
     .hero .pill { background: rgba(255,255,255,.14); backdrop-filter: blur(4px); border-radius: 30px; padding: 6px 12px; font-size: 13px; font-weight: 700; }
@@ -236,8 +246,12 @@
   <section id="menu" class="oculto">
     <div class="hero" id="sec-inicio">
       <div class="hero-top"><img src="escudo.png" alt="">MI PEÑA</div>
-      <h2 id="t-hola"></h2>
-      <div class="sub" id="t-resumen"></div>
+      <div class="yo">
+        <button class="avatar" id="avatar" aria-label="Poner o cambiar mi foto"><span id="avatar-ini"></span><img id="avatar-img" alt="" class="oculto"><i>📷</i></button>
+        <div><h2 id="t-hola"></h2><div class="sub" id="t-resumen"></div></div>
+      </div>
+      <input type="file" id="foto-input" accept="image/*" class="oculto">
+      <div class="foto-menu oculto" id="foto-menu"><button id="foto-cambiar">📷 Cambiar foto</button><button id="foto-quitar">🗑 Quitar foto</button><button id="foto-cerrar">Cancelar</button></div>
       <div class="chips" id="t-chips"></div>
     </div>
     <div class="zona">
@@ -316,7 +330,7 @@
 <div id="justificante"></div>
 <script>
 // actualización automática de la página
-const VERSION_MIPENA = 19;
+const VERSION_MIPENA = 20;
 fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()).then(async (t) => {
   const v = Number(t.trim()); let ya = null; try { ya = sessionStorage.getItem('mp_recargado'); } catch { /* nada */ }
   if (v > VERSION_MIPENA && ya !== String(v)) { try { sessionStorage.setItem('mp_recargado', String(v)); } catch { /* nada */ } await fetch('mipena.html', { cache: 'reload' }).catch(() => {}); location.reload(); }
@@ -465,8 +479,47 @@ fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()
     setTimeout(() => window.print(), 50);
   };
 
+  // ---------- foto del socio
+  function pintarFoto() {
+    const img = $('#avatar-img'), ini = $('#avatar-ini');
+    if (info.foto) { img.src = info.foto; img.classList.remove('oculto'); ini.textContent = ''; }
+    else { img.classList.add('oculto'); const p = info.nombre.split(' '); ini.textContent = (p[0][0] || '') + (p[1] ? p[1][0] : ''); }
+  }
+  $('#avatar').addEventListener('click', () => { if (info.foto) $('#foto-menu').classList.toggle('oculto'); else $('#foto-input').click(); });
+  $('#foto-cambiar').addEventListener('click', () => { $('#foto-menu').classList.add('oculto'); $('#foto-input').click(); });
+  $('#foto-cerrar').addEventListener('click', () => $('#foto-menu').classList.add('oculto'));
+  $('#foto-quitar').addEventListener('click', async () => {
+    $('#foto-menu').classList.add('oculto');
+    const r = await llamar({ accion: 'foto', foto: '' });
+    if (!r.error) { info.foto = null; pintarFoto(); }
+  });
+  $('#foto-input').addEventListener('change', (e) => {
+    const f = e.target.files && e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    const lector = new FileReader();
+    lector.onload = () => {
+      const im = new Image();
+      im.onload = async () => {
+        const lado = Math.min(im.width, im.height), c = document.createElement('canvas');
+        c.width = c.height = 360;
+        c.getContext('2d').drawImage(im, (im.width - lado) / 2, (im.height - lado) / 2, lado, lado, 0, 0, 360, 360);
+        const dato = c.toDataURL('image/jpeg', 0.82);
+        const av = $('#avatar'); av.classList.add('subiendo');
+        const r = await llamar({ accion: 'foto', foto: dato }).catch(() => ({ error: 'No se ha podido subir la foto.' }));
+        av.classList.remove('subiendo');
+        if (r.error) { alertaFoto(r.error); return; }
+        info.foto = dato; pintarFoto();
+      };
+      im.onerror = () => alertaFoto('Esa imagen no se puede abrir. Prueba con otra foto.');
+      im.src = lector.result;
+    };
+    lector.readAsDataURL(f);
+  });
+  function alertaFoto(t) { const p = $('#t-pend'); p.textContent = '⚠️ ' + t; p.classList.remove('oculto'); setTimeout(() => pintar(), 4000); }
+
   function pintar() {
     const d = info;
+    pintarFoto();
     $('#t-pena').textContent = d.pena;
     const pila = d.nombre.split(' ')[0];
     $('#t-hola').textContent = `Hola, ${pila.charAt(0) + pila.slice(1).toLowerCase()} 👋`;
