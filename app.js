@@ -116,14 +116,11 @@ function stats(t) {
 const etq = (e) => `<span class="etq e-${esc(String(e).split(' ')[0])}">${esc(e)}</span>`;
 
 function pintarCabecera() {
-  $('#titulo').textContent = S.config.nombre_pena || 'Peña Valencianista';
+  $('#titulo').textContent = 'Peña Valencianista de Muro';
   const e = $('#escudo');
-  if (S.config.escudo_url && S.config.escudo_url.startsWith('https://')) {
-    e.style.backgroundImage = `url("${S.config.escudo_url.replace(/"/g, '')}")`;
-    e.classList.add('con-imagen'); e.textContent = '';
-  } else {
-    e.style.backgroundImage = ''; e.classList.remove('con-imagen'); e.textContent = 'Escudo';
-  }
+  const url = S.config.escudo_url && S.config.escudo_url.startsWith('https://') ? S.config.escudo_url.replace(/"/g, '') : 'escudo.png';
+  e.style.backgroundImage = `url("${url}")`;
+  e.classList.add('con-imagen'); e.textContent = '';
   $('#quien').textContent = `${S.yo.nombre || S.yo.email} · ${S.admin ? 'Administrador' : 'Consulta'}`;
 }
 
@@ -180,11 +177,14 @@ function marcoAcceso(tarjeta, sub = 'Gestión de socios, cuotas y abonos') {
   document.body.classList.add('modo-acceso');
   app.innerHTML = `<div class="acceso">
     <div class="acc-logo"><img id="acc-escudo" alt="Escudo"><span id="acc-iniciales" class="oculto">PV</span></div>
-    <div class="acc-titulo">Peña Valencianista <span>Tesorería</span></div>
+    <div class="acc-titulo">TESORERÍA PEÑA VALENCIANISTA <span>DE MURO</span></div>
     <div class="acc-sub">${sub}</div>
     <div class="acc-card">${tarjeta}</div></div>`;
   const img = $('#acc-escudo');
-  img.addEventListener('error', () => { img.remove(); $('#acc-iniciales').classList.remove('oculto'); });
+  img.addEventListener('error', () => {
+    if (img.dataset.local) { img.remove(); $('#acc-iniciales').classList.remove('oculto'); return; }
+    img.dataset.local = '1'; img.src = 'escudo.png';
+  });
   img.src = ESCUDO_PUBLICO + '?v=' + Math.floor(Date.now() / 3600000);
 }
 async function pantallaLogin() {
@@ -631,7 +631,7 @@ function informeCierre(tn) {
   const t = temp(tn), st = stats(tn);
   const cs = cuotasDe(tn).map((c) => ({ ...c, s: socio(c.socio_num) })).sort((a, b) => a.s.nombre.localeCompare(b.s.nombre, 'es'));
   const pend = cs.filter((c) => ['Devuelto', 'Pendiente'].includes(c.estado) && c.personas > 0);
-  return `<div class="doc"><h1>INFORME DE CIERRE · TEMPORADA ${esc(tn)}</h1><div class="sub">${esc(S.config.nombre_pena || 'Peña Valencianista')}</div>
+  return `<div class="doc"><h1>INFORME DE CIERRE · TEMPORADA ${esc(tn)}</h1><div class="sub">${esc(S.config.nombre_pena || 'Peña Valencianista de Muro')}</div>
     <table><tbody>
       <tr><td>Precio por persona</td><td class="num">${eur(t.precio)}</td></tr>
       <tr><td>Socios con cuota · personas</td><td class="num">${st.socios} · ${st.personas}</td></tr>
@@ -863,7 +863,7 @@ ACC.justificante = () => {
   if (!['Cobrado', 'Pagado en mano'].includes(c.estado) && !confirm(`En ${tn} la cuota figura como «${c.estado}», no como pagada. ¿Generar igualmente?`)) return;
   const pena = S.config.nombre_pena || 'La peña';
   const d = new Date(), mes = d.toLocaleDateString('es-ES', { month: 'long' });
-  imprimir(`<div class="doc"><h1>JUSTIFICANTE DE PAGO DE CUOTA</h1><div class="sub">${esc(S.config.nombre_pena || 'Peña Valencianista')}</div>
+  imprimir(`<div class="doc"><h1>JUSTIFICANTE DE PAGO DE CUOTA</h1><div class="sub">${esc(S.config.nombre_pena || 'Peña Valencianista de Muro')}</div>
     <p>${esc(pena)} certifica que D./Dña. <b>${esc(s.nombre)}</b> (socio nº ${s.num}) ha abonado la cuota de socio correspondiente a la temporada
     <b>${esc(tn)}</b>, por un importe de <b>${eur(importe(c))}</b>, ${c.estado === 'Pagado en mano' ? 'en efectivo' : 'mediante recibo domiciliado'}.</p>
     <p class="firma">En ${esc(S.config.localidad || '__________')}, a ${d.getDate()} de ${mes} de ${d.getFullYear()}.<br><br><br>El tesorero${S.config.tesorero ? ': ' + esc(S.config.tesorero) : ''}</p></div>`);
@@ -871,7 +871,7 @@ ACC.justificante = () => {
 ACC.listado = () => {
   const tn = val('l-temp');
   const cs = cuotasDe(tn).map((c) => ({ ...c, s: socio(c.socio_num) })).sort((a, b) => a.s.nombre.localeCompare(b.s.nombre, 'es'));
-  imprimir(`<div class="doc"><h1>LISTADO DE SOCIOS · ${esc(tn)}</h1><div class="sub">${esc(S.config.nombre_pena || 'Peña Valencianista')} · ${new Date().toLocaleDateString('es-ES')}</div>
+  imprimir(`<div class="doc"><h1>LISTADO DE SOCIOS · ${esc(tn)}</h1><div class="sub">${esc(S.config.nombre_pena || 'Peña Valencianista de Muro')} · ${new Date().toLocaleDateString('es-ES')}</div>
     <table><thead><tr><th>#</th><th>Nº</th><th>Socio</th><th>Personas</th><th>Estado</th><th style="width:30%">Firma / observaciones</th></tr></thead><tbody>
     ${cs.map((c, i) => `<tr><td>${i + 1}</td><td>${c.s.num}</td><td>${esc(c.s.nombre)}</td><td>${c.personas}</td><td>${esc(c.estado)}</td><td></td></tr>`).join('')}</tbody></table></div>`);
 };
@@ -902,7 +902,7 @@ VISTAS.config = () => {
   </div><div class="acciones"><button class="btn" data-acc="guardarConfig">Guardar datos</button></div></div>
 
   <div class="tarjeta"><h2 style="margin-top:0">Escudo de la peña</h2>
-    <p class="nota">Sube una imagen (PNG o JPG) con el escudo o logo de la peña. Aparecerá arriba a la izquierda.</p>
+    <p class="nota">Ahora se muestra el escudo del Valencia CF. Si subes otra imagen (PNG o JPG), se usará esa en la cabecera y en la pantalla de acceso; con «Quitar» vuelve el del Valencia.</p>
     <input type="file" id="c-escudo" accept="image/png,image/jpeg,image/webp,image/svg+xml">
     <div class="acciones"><button class="btn" data-acc="subirEscudo">Subir escudo</button>${c.escudo_url ? '<button class="btn gris" data-acc="quitarEscudo">Quitar</button>' : ''}</div></div>
 
