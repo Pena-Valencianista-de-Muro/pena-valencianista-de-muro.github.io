@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import {
   ESTADOS, esc, limpiarIban, ibanValido, ibanBonito, mascara, idAcreedor, eur, fecha, fechaHora, hoyIso, sello,
   xmlSepa, csv, urlWhatsapp, siguienteTemporada, nombrePila,
-} from './util.js?v=6';
+} from './util.js?v=8';
 
 const SUPABASE_URL = 'https://ejxdgyrffengmkmpuvjh.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVqeGRneXJmZmVuZ21rbXB1dmpoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyODA0NjEsImV4cCI6MjExMTg1NjQ2MX0.m6wO0dhs46PGZoP1Ho21FmxE-enRTH2XTrC2AMUcwIQ';
@@ -172,6 +172,7 @@ const ICONOS = {
   historial: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
   config: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   pases: '<path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z" transform="translate(0 1)"/><path d="m9.5 12.5 1.8 1.8 3.4-3.6"/>',
+  economico: '<path d="M17.5 6.5A7 7 0 1 0 17.5 17.5"/><path d="M4 10.5h9M4 13.5h9"/>',
   usuarios: '<rect x="4" y="10.5" width="16" height="10.5" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/>',
   alta: '<circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c.8-3.6 3.4-5.5 6.5-5.5 1.4 0 2.6.4 3.6 1M18 14v6M15 17h6"/>',
   descarga: '<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>',
@@ -194,7 +195,7 @@ function pintarMenu(v) {
     ${item('pases', 'Pases', pasesPendientes())}
     ${item('partidos', 'Partidos')}
     <div class="m-grupo">Informes</div>
-    ${item('resumen', 'Resumen')}
+    ${item('economico', 'Económico')}
     ${item('informes', 'Justificantes')}
     ${item('historial', 'Historial')}
     ${S.admin ? `<div class="m-grupo">Ajustes</div>${item('config', 'Configuración')}${item('usuarios', 'Usuarios', S.solicitudes.length)}` : ''}`;
@@ -485,25 +486,16 @@ VISTAS.inicio = () => {
   ${alertas.join('')}
   <div class="rejilla" style="margin-top:6px">
     <div class="c-7">
-      <div class="tarjeta">
-        <div class="barra" style="margin-bottom:4px"><h2 style="margin:0;flex:1">Cuotas ${esc(t.nombre)}</h2><button class="enlace" data-ir="temporada">Abrir temporada</button></div>
-        <div class="kpis" style="margin:10px 0 4px">
-          <div class="kpi acento"><div class="et">Total</div><div class="val">${eur(st.total)}</div><div class="sub">${st.socios} socios · ${st.personas} personas</div></div>
-          <div class="kpi"><div class="et">Cobrado</div><div class="val ok">${eur(st.cobrado)}</div><div class="sub">${Math.round(pct(st.cobrado))}%</div></div>
-          <div class="kpi"><div class="et">Pendiente</div><div class="val">${eur(st.pendiente)}</div><div class="sub">${st.nPendientes} recibos</div></div>
-          <div class="kpi"><div class="et">Devuelto</div><div class="val ${st.devuelto ? 'mal' : ''}">${eur(st.devuelto)}</div><div class="sub">${st.nDevueltos} recibos</div></div>
-        </div>
-        <div class="progreso"><span style="width:${pct(st.cobrado)}%;background:#1e9e50"></span><span style="width:${pct(st.devuelto)}%;background:#c0392b"></span><span style="width:${pct(st.pendiente)}%;background:#f0b429"></span></div>
-        <div class="leyenda"><span style="--c:#1e9e50">Cobrado</span><span style="--c:#c0392b">Devuelto</span><span style="--c:#f0b429">Pendiente</span><span style="--c:var(--borde)">Sin marcar</span></div>
-      </div>
       <div class="tarjeta"><h2>Accesos rápidos</h2><div class="accesos">
         ${acc('socios', 'Socios', `${activos} activos`, 'socios')}
         ${S.admin ? acc('alta', 'Alta de socio', 'nuevo socio', '', 'altaSocio') : ''}
         ${acc('temporada', 'Temporada', `${st.nPendientes} pendientes`, 'temporada')}
-        ${S.admin ? acc('remesa', 'Remesa', `${st.nPendientes} recibos`, 'remesa') : ''}
+        ${S.admin ? acc('remesa', 'Remesa', 'fichero para el banco', 'remesa') : ''}
         ${S.admin ? acc('check', 'Marcar cobrada', 'tras cargar el banco', '', 'marcarCobrada') : ''}
         ${acc('devueltos', 'Devueltos', `${devTodos.length} sin resolver`, 'devueltos')}
         ${acc('abonos', 'Abonos', `${S.abonos.length} abonos`, 'abonos')}
+        ${acc('resumen', 'Económico', 'cuotas y resúmenes', 'economico')}
+        ${acc('pases', 'Pases', 'grupos y ventas', 'pases')}
         ${acc('informes', 'Justificantes', 'imprimir o PDF', 'informes')}
         ${S.admin ? acc('temporada', 'Nueva temporada', esc(siguienteTemporada(S.temporadas[S.temporadas.length - 1].nombre)), '', 'nuevaTemporada') : ''}
         ${S.admin && !t.cerrada ? acc('cierre', 'Cerrar temporada', esc(t.nombre), '', 'cerrarTemporada') : ''}
@@ -512,10 +504,6 @@ VISTAS.inicio = () => {
     </div>
     <div class="c-5">
       ${tarjetaPartido()}
-      <div class="tarjeta"><h2>Últimos movimientos</h2>
-        ${S.historial.slice(0, 6).map((h) => `<div style="padding:7px 0;border-top:1px solid var(--borde);font-size:13.5px"><b>${esc(h.tipo)}</b>${h.socio ? ' · ' + esc(h.socio) : ''}<div class="nota peq">${fechaHora(h.fecha)}${h.usuario ? ' · ' + esc(h.usuario) : ''}</div></div>`).join('') || '<p class="nota">Sin movimientos.</p>'}
-        <div style="margin-top:8px"><button class="enlace" data-ir="historial">Ver historial</button></div>
-      </div>
     </div>
   </div>`;
 };
@@ -1210,10 +1198,21 @@ VISTAS.remesa = () => {
   <div class="barra">
     <button class="btn negro" data-acc="exportar" data-f="xlsx" ${malos.length || !rs.length ? 'disabled' : ''}>Exportar a Excel</button>
     <button class="btn negro" data-acc="exportar" data-f="csv" ${malos.length || !rs.length ? 'disabled' : ''}>Exportar a CSV</button>
-    <button class="btn" data-acc="exportar" data-f="xml" ${malos.length || !rs.length || faltan.length ? 'disabled' : ''}>Generar fichero SEPA (XML)</button>
+    <button class="btn" data-acc="exportar" data-f="xml" ${malos.length || !rs.length || faltan.length ? 'disabled' : ''}>⬇ Fichero para el Sabadell (XML)</button>
     <button class="btn gris" data-acc="marcarCobrada">Marcar como cobrada</button>
   </div>
-  ${faltan.length ? `<p class="nota">Para el fichero SEPA faltan en <button class="enlace" data-ir="config">Configuración</button>: ${faltan.join(', ')}.</p>` : `<p class="nota">El fichero SEPA (${esc(S.config.formato_xml)}) se sube en la banca online de la peña, en Adeudos / Recibos SEPA (Norma 19.14 XML).</p>`}
+  ${faltan.length ? `<div class="alerta">Para generar el fichero del Sabadell falta rellenar en <button class="enlace" data-ir="config">Configuración</button>: <b>${faltan.join(', ')}</b>. Solo hay que hacerlo una vez (la fecha de cobro, en cada remesa).</div>` : ''}
+  <details class="tarjeta sabadell"><summary><b>Cómo subir la remesa al Banco Sabadell</b> <span class="nota">(3 minutos)</span></summary>
+    <ol>
+      <li>Pulsa <b>«Fichero para el Sabadell (XML)»</b> aquí arriba. Se descarga a tu ordenador.</li>
+      <li>Entra en <a href="https://www.bancsabadell.com" target="_blank" rel="noopener">BS Online Empresas</a> con el usuario de la peña.</li>
+      <li>Menú <b>«Ficheros»</b> → <b>«Envío de ficheros»</b>, y elige el tipo <b>Adeudos directos SEPA (Norma 19 / XML)</b>.</li>
+      <li>Selecciona el fichero descargado, revisa el número de recibos y el total (deben coincidir con los de esta pantalla) y pulsa <b>Enviar</b>.</li>
+      <li><b>Firma</b> el envío con tu tarjeta de coordenadas o la app Sabadell. Puedes pedir que te avisen por correo o SMS del resultado.</li>
+      <li>Cuando el banco cargue los recibos, vuelve aquí y pulsa <b>«Marcar como cobrada»</b>. Las devoluciones las marcas en «Temporada» o «Devueltos».</li>
+    </ol>
+    <p class="nota">El banco no permite que una web externa envíe y firme la remesa por ti: el envío y la firma se hacen siempre en BS Online. Los nombres de los menús pueden variar un poco según tu contrato; si no ves «Ficheros», pídele a tu oficina que te activen el «Envío de ficheros de adeudos SEPA».</p>
+  </details>
   <div class="tabla-env"><table><thead><tr><th>Nombre</th><th>IBAN</th><th>BIC</th><th class="num">Importe</th><th>Mandato</th><th>Firma</th><th>Concepto</th><th>Comprobación</th></tr></thead><tbody>
   ${rs.map((r) => `<tr><td>${esc(r.nombre)}</td><td class="mono">${esc(r.iban)}</td><td class="mono">${esc(r.bic)}</td><td class="num">${eur(r.importe)}</td>
     <td class="mono">${esc(r.mandato)}</td><td>${fecha(r.firma)}</td><td class="peq">${esc(r.concepto)}</td>
@@ -1247,7 +1246,7 @@ ACC.exportar = async (b) => {
     const x = xmlSepa({ nombrePena: c.nombre_pena, ibanPena: c.iban_pena, bicPena: banco(limpiarIban(c.iban_pena).slice(4, 8))?.bic || '',
       acreedor: String(c.acreedor_id).toUpperCase().replace(/\s/g, ''), fechaCobro: c.fecha_cobro, version: c.formato_xml || 'pain.008.001.08',
       temporada: t.nombre, recibos: rs });
-    descargar(`SEPA_${t.nombre}_${sello()}.xml`, x, 'application/xml'); formato = `SEPA XML (${c.formato_xml})`;
+    descargar(`Remesa_Sabadell_${t.nombre}_${sello()}.xml`, x, 'application/xml'); formato = `SEPA XML (${c.formato_xml})`;
   }
   await sb.from('remesas').insert({ temporada: t.nombre, formato, recibos: rs.length, total, usuario: S.yo.nombre || S.yo.email });
   await registrar('Remesa exportada', null, formato, `${rs.length} recibos · ${eur(total)}`);
@@ -1350,6 +1349,26 @@ ACC.borrarAbono = async (b) => {
 };
 
 // ======================================================================= RESUMEN
+VISTAS.economico = () => {
+  const t = activa(), st = stats(t.nombre);
+  const pct = (x) => (st.total ? (x / st.total) * 100 : 0);
+  const ventas = S.partidosPena.filter((p) => p.tipo === 'venta' && p.temporada === temporadaDe(new Date().toISOString()));
+  const totVentas = ventas.reduce((x, p) => x + asigDe(p.id).reduce((y, a) => y + Number(a.precio || 0), 0), 0);
+  return `<div class="barra"><h1>Económico</h1><span class="nota">Temporada ${esc(t.nombre)}</span></div>
+  <div class="tarjeta">
+    <div class="barra" style="margin-bottom:4px"><h2 style="margin:0;flex:1">Cuotas ${esc(t.nombre)}</h2><button class="enlace" data-ir="temporada">Abrir temporada</button></div>
+    <div class="kpis" style="margin:10px 0 4px">
+      <div class="kpi acento"><div class="et">Total</div><div class="val">${eur(st.total)}</div><div class="sub">${st.socios} socios · ${st.personas} personas</div></div>
+      <div class="kpi"><div class="et">Cobrado</div><div class="val ok">${eur(st.cobrado)}</div><div class="sub">${Math.round(pct(st.cobrado))}%</div></div>
+      <div class="kpi"><div class="et">Pendiente</div><div class="val">${eur(st.pendiente)}</div><div class="sub">${st.nPendientes} recibos</div></div>
+      <div class="kpi"><div class="et">Devuelto</div><div class="val ${st.devuelto ? 'mal' : ''}">${eur(st.devuelto)}</div><div class="sub">${st.nDevueltos} recibos</div></div>
+      <div class="kpi"><div class="et">Venta de entradas</div><div class="val">${eur(totVentas)}</div><div class="sub">${ventas.map((p) => esc(p.rival)).join(' y ') || 'sin partidos de venta'}</div></div>
+    </div>
+    <div class="progreso"><span style="width:${pct(st.cobrado)}%;background:#1e9e50"></span><span style="width:${pct(st.devuelto)}%;background:#c0392b"></span><span style="width:${pct(st.pendiente)}%;background:#f0b429"></span></div>
+    <div class="leyenda"><span style="--c:#1e9e50">Cobrado</span><span style="--c:#c0392b">Devuelto</span><span style="--c:#f0b429">Pendiente</span><span style="--c:var(--borde)">Sin marcar</span></div>
+  </div>
+  ${VISTAS.resumen().replace('<h1>Resumen por temporada</h1>', '<h2 style="margin:0">Resumen por temporada</h2>')}`;
+};
 VISTAS.resumen = () => {
   const ts = S.temporadas.map((t) => ({ t, st: stats(t.nombre) }));
   const max = Math.max(1, ...ts.map((x) => x.st.total));
