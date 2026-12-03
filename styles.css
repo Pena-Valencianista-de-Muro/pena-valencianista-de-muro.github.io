@@ -275,3 +275,9 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 td select, td input { max-width: 100%; }
 td select, td input, .barra > select { padding: 6px 8px; border: 1px solid var(--borde); border-radius: 8px; background: var(--input); color: var(--texto); font: inherit; font-size: 13.5px; }
 .barra > select { padding: 8px 10px; }
+.grupos-c { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.grupo-c { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 10px 12px; border: 1px solid var(--borde); border-radius: 10px; background: var(--panel); cursor: pointer; }
+.grupo-c small { color: var(--texto-2); font-size: 12px; }
+.grupo-c.usado { border-left: 4px solid #ee7f00; }
+.grupo-c:hover { background: var(--hover); }
+#dialogo-caja p { white-space: pre-line; }
