@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import {
   ESTADOS, esc, limpiarIban, ibanValido, ibanBonito, mascara, idAcreedor, eur, fecha, fechaHora, hoyIso, sello,
   xmlSepa, csv, urlWhatsapp, siguienteTemporada, nombrePila,
-} from './util.js?v=8';
+} from './util.js?v=9';
 
 const SUPABASE_URL = 'https://ejxdgyrffengmkmpuvjh.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVqeGRneXJmZmVuZ21rbXB1dmpoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyODA0NjEsImV4cCI6MjExMTg1NjQ2MX0.m6wO0dhs46PGZoP1Ho21FmxE-enRTH2XTrC2AMUcwIQ';
@@ -458,7 +458,8 @@ function tarjetaPartido() {
       <div class="eq">${imgEq(prox.local)}${esc(prox.local?.nombre || '')}</div>
       <div class="centro"><div class="nota">${esc(prox.competicion || '')}${prox.jornada ? ' · J' + prox.jornada : ''}</div>
         <div class="cuando">${esc(fechaPartido(prox.fecha))}</div><div class="cuenta">${cuentaAtras(prox.fecha)}</div></div>
-      <div class="eq">${imgEq(prox.visitante)}${esc(prox.visitante?.nombre || '')}</div></div>` : '<p class="nota">No hay partidos programados.</p>'}
+      <div class="eq">${imgEq(prox.visitante)}${esc(prox.visitante?.nombre || '')}</div></div>
+      <div style="text-align:center;margin-top:10px"><button class="btn gris mini" data-acc="avisoBus" data-l="${esc(prox.local?.nombre || '')}" data-v="${esc(prox.visitante?.nombre || '')}" data-f="${esc(prox.fecha)}">🚌 Aviso autobús</button></div>` : '<p class="nota">No hay partidos programados.</p>'}
     ${lineaPasesProx(prox)}
     ${ult ? `<div class="barra" style="margin:14px 0 0;border-top:1px solid var(--borde);padding-top:12px">
       <span class="nota" style="flex:1">Último: <b>${esc(ult.local?.nombre)} ${ult.gl}-${ult.gv} ${esc(ult.visitante?.nombre)}</b></span>
@@ -663,7 +664,8 @@ function vistaPartidoPena(p) {
       <div class="kpi"><div class="et">Personas</div><div class="val">${personas.length}</div><div class="sub">de ${abs.length} pases</div></div>
       <div class="kpi"><div class="et">Pases libres</div><div class="val">${libres}</div><div class="sub">${libres ? 'puedes darlos a quien quieras' : 'no sobra ninguno'}</div></div></div>
     ${personas.length > abs.length ? `<div class="alerta roja">El grupo tiene ${personas.length} personas y solo hay ${abs.length} pases.</div>` : ''}
-    <div class="barra"><button class="btn" data-acc="copiarPases" data-id="${p.id}">Copiar lista para el grupo de WhatsApp</button>${borrar}</div>
+    <div class="barra"><button class="btn" data-acc="copiarPases" data-id="${p.id}">Copiar lista para el grupo de WhatsApp</button>
+      <button class="btn gris" data-acc="avisoBus" data-l="Valencia" data-v="${esc(p.rival)}" data-f="${esc(p.fecha)}">🚌 Aviso autobús</button>${borrar}</div>
     <div class="tabla-env"><table><thead><tr><th class="num">#</th><th>Persona</th><th></th></tr></thead><tbody>${filas}${filasExtra}</tbody></table></div>`}`;
 }
 async function recargarPases(txt) { await cargarPases(); pintar(); if (txt) aviso(txt); }
@@ -792,7 +794,8 @@ VISTAS.partidos = () => {
       <div class="loc">${nom(m.local)} ${imgEq(m.local)}</div>
       <div class="res">${m.gl !== null && m.gv !== null ? `${m.gl} - ${m.gv}` : `<span class="nota">${sinHora(m.fecha) ? 'por conf.' : new Date(m.fecha).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}</span>`}</div>
       <div class="vis">${imgEq(m.visitante)} ${nom(m.visitante)}</div>
-      <div>${r ? `<span class="resultado r-${r}">${r}</span>` : m.estado === 'POSTPONED' ? '<span class="nota peq">apl.</span>' : ''}</div></div>`;
+      <div>${r ? `<span class="resultado r-${r}">${r}</span>` : m.estado === 'POSTPONED' ? '<span class="nota peq">apl.</span>'
+        : `<button class="bus-mini" title="Aviso autobús" data-acc="avisoBus" data-l="${esc(m.local?.nombre || '')}" data-v="${esc(m.visitante?.nombre || '')}" data-f="${esc(m.fecha)}">🚌</button>`}</div></div>`;
   }).join('');
   const tabla = (F.clasificacion || []).map((f) => `<tr class="${esVcf(f.equipo) ? 'vcf' : ''}"><td class="num">${f.pos}</td>
     <td><span style="display:inline-flex;align-items:center;gap:8px">${f.equipo?.crest ? `<img src="${esc(f.equipo.crest)}" alt="" style="width:20px;height:20px;object-fit:contain" loading="lazy">` : ''}${esc(f.equipo?.nombre || '')}</span></td>
@@ -811,6 +814,49 @@ VISTAS.partidos = () => {
     : `<div class="tarjeta lista-partidos">${cal || '<p class="nota">Sin partidos.</p>'}</div>`}
   <p class="nota">Datos de football-data.org · actualizado ${fechaHora(F.actualizado)}. Los resultados llegan con algo de retraso y solo incluye la liga.
     ${S.admin ? '<button class="enlace" data-acc="refrescarFutbol">Actualizar ahora</button>' : ''}</p>`;
+};
+// ---------- aviso de autobús por WhatsApp
+const LUGAR_BUS = 'la Estación (Muro de Alcoy)';
+function textoBus(d) {
+  const f = new Date(d.fecha);
+  const dia = f.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+  const horaPartido = d.horaPartido || (sinHora(d.fecha) ? 'por confirmar' : f.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }));
+  return `🦇 *PEÑA VALENCIANISTA DE MURO*\n🚌 *AUTOBÚS AL PARTIDO*\n\n` +
+    `⚽ ${d.local} - ${d.visitante}\n📅 ${dia.charAt(0).toUpperCase() + dia.slice(1)}\n⏱ Hora del partido: ${horaPartido}\n\n` +
+    `🚏 Salida: *${d.salida || '--:--'} h* desde ${d.lugar}` + (d.extra ? `\n\n${d.extra}` : '') + `\n\n¡Amunt Valencia! 🧡🖤`;
+}
+ACC.avisoBus = (b) => {
+  const d = { local: b.dataset.l, visitante: b.dataset.v, fecha: b.dataset.f };
+  const conHora = !sinHora(d.fecha);
+  abrirModal(`<h2>🚌 Aviso de autobús</h2><p class="nota">${esc(d.local)} - ${esc(d.visitante)} · ${esc(fechaPartido(d.fecha))}</p>
+    <div class="form">
+      <div class="campo"><label>Hora de salida del autobús</label><input id="bus-salida" type="time" step="300"></div>
+      ${conHora ? '' : '<div class="campo"><label>Hora del partido (aún sin confirmar)</label><input id="bus-hpart" type="time" step="300"></div>'}
+      <div class="campo ancho"><label>Lugar de salida</label><input id="bus-lugar" value="${esc(LUGAR_BUS)}"></div>
+      <div class="campo ancho"><label>Algo más (opcional: precio, plazas, apuntarse…)</label><input id="bus-extra" placeholder="Ej.: Apuntaos antes del jueves. 10 € ida y vuelta."></div>
+      <div class="campo ancho"><label>Así quedará el mensaje</label><textarea id="bus-txt" rows="11" readonly></textarea></div>
+    </div>
+    <div class="acciones"><button class="btn gris" data-acc="cerrar">Cerrar</button><button class="btn gris" data-acc="copiarBus">Copiar</button>
+      <button class="btn" data-acc="enviarBus">Enviar por WhatsApp</button></div>`);
+  const pintarTxt = () => {
+    $('#bus-txt').value = textoBus({ ...d, salida: $('#bus-salida').value, horaPartido: $('#bus-hpart')?.value || '', lugar: $('#bus-lugar').value.trim() || LUGAR_BUS, extra: $('#bus-extra').value.trim() });
+  };
+  ['#bus-salida', '#bus-hpart', '#bus-lugar', '#bus-extra'].forEach((q) => $(q)?.addEventListener('input', pintarTxt));
+  pintarTxt();
+  $('#bus-salida').focus();
+};
+function busListo() {
+  if (!$('#bus-salida').value) { aviso('Pon la hora de salida del autobús.', true); $('#bus-salida').focus(); return false; }
+  return true;
+}
+ACC.copiarBus = async () => {
+  if (!busListo()) return;
+  try { await navigator.clipboard.writeText($('#bus-txt').value); aviso('Mensaje copiado. Pégalo en el grupo de WhatsApp.'); }
+  catch { $('#bus-txt').select(); aviso('Selecciona el texto y cópialo (Ctrl+C).'); }
+};
+ACC.enviarBus = () => {
+  if (!busListo()) return;
+  window.open('https://wa.me/?text=' + encodeURIComponent($('#bus-txt').value), '_blank', 'noopener');
 };
 ACC.pestPartidos = (b) => { S.pestPartidos = b.dataset.p; pintar(); };
 ACC.refrescarFutbol = async () => { aviso('Actualizando partidos…'); await cargarFutbol(true); aviso('Partidos actualizados.'); };

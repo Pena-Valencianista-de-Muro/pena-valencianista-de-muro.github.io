@@ -281,3 +281,10 @@ td select, td input, .barra > select { padding: 6px 8px; border: 1px solid var(-
 .grupo-c.usado { border-left: 4px solid #ee7f00; }
 .grupo-c:hover { background: var(--hover); }
 #dialogo-caja p { white-space: pre-line; }
+details.sabadell summary { cursor: pointer; list-style: none; }
+details.sabadell summary::before { content: '▸ '; color: #ee7f00; }
+details.sabadell[open] summary::before { content: '▾ '; }
+details.sabadell ol { margin: 12px 0 8px 18px; line-height: 1.7; }
+.bus-mini { border: 1px solid var(--borde); background: var(--panel); border-radius: 8px; padding: 2px 5px; cursor: pointer; font-size: 14px; line-height: 1.2; }
+.bus-mini:hover { background: var(--hover); }
+#bus-txt { font-family: inherit; font-size: 13.5px; background: var(--hover); }
