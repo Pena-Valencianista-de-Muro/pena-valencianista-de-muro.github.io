@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import {
   ESTADOS, esc, limpiarIban, ibanValido, ibanBonito, mascara, idAcreedor, eur, fecha, fechaHora, hoyIso, sello,
   xmlSepa, csv, urlWhatsapp, siguienteTemporada, nombrePila,
-} from './util.js?v=9';
+} from './util.js?v=10';
 
 const SUPABASE_URL = 'https://ejxdgyrffengmkmpuvjh.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVqeGRneXJmZmVuZ21rbXB1dmpoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyODA0NjEsImV4cCI6MjExMTg1NjQ2MX0.m6wO0dhs46PGZoP1Ho21FmxE-enRTH2XTrC2AMUcwIQ';
@@ -91,6 +91,13 @@ const volver = '';
 
 // ======================================================================= datos
 async function cargar() {
+  if (S.bus) {
+    const ab = await sb.from('abonos').select('id,titular,num_abonado,sector,en_reparto,es_pena').range(0, 999);
+    S.abonos = (ab.data || []).sort((a, b) => a.id - b.id);
+    [S.socios, S.temporadas, S.cuotas, S.bancos, S.perfiles, S.historial, S.remesas, S.solicitudes] = [[], [], [], [], [], [], [], []];
+    S.config = {}; S.priv = {}; S.pins = {};
+    await cargarPases(); pintarCabecera(); return;
+  }
   const q = (t, sel = '*') => sb.from(t).select(sel).range(0, 9999);
   const peticiones = [q('socios'), q('temporadas'), q('cuotas'), q('bancos'), sb.from('config').select('*').eq('id', 1).maybeSingle(),
     q('abonos'), q('perfiles'), sb.from('historial').select('*').order('fecha', { ascending: false }).limit(500),
@@ -152,7 +159,7 @@ function pintarCabecera() {
   const url = S.config.escudo_url && S.config.escudo_url.startsWith('https://') ? S.config.escudo_url.replace(/"/g, '') : 'escudo.png';
   e.style.backgroundImage = `url("${url}")`;
   e.classList.add('con-imagen'); e.textContent = '';
-  $('#quien').textContent = `${S.yo.nombre || S.yo.email} · ${S.admin ? 'Administrador' : 'Consulta'}`;
+  $('#quien').textContent = `${S.yo.nombre || verUsuario(S.yo.email)} · ${S.admin ? 'Administrador' : S.bus ? 'Autobús y pases' : 'Consulta'}`;
 }
 
 // ======================================================================= navegación
@@ -173,6 +180,7 @@ const ICONOS = {
   config: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   pases: '<path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z" transform="translate(0 1)"/><path d="m9.5 12.5 1.8 1.8 3.4-3.6"/>',
   economico: '<path d="M17.5 6.5A7 7 0 1 0 17.5 17.5"/><path d="M4 10.5h9M4 13.5h9"/>',
+  baja: '<circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c.8-3.6 3.4-5.5 6.5-5.5 1.4 0 2.6.4 3.6 1M15 17h6"/>',
   usuarios: '<rect x="4" y="10.5" width="16" height="10.5" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/>',
   alta: '<circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c.8-3.6 3.4-5.5 6.5-5.5 1.4 0 2.6.4 3.6 1M18 14v6M15 17h6"/>',
   descarga: '<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>',
@@ -181,6 +189,11 @@ const ICONOS = {
 };
 const svg = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONOS[n] || ''}</svg>`;
 function pintarMenu(v) {
+  if (S.bus) {
+    const it = (id, txt) => `<a href="#${id}" class="${v === id ? 'activo' : ''}">${svg(id)}<span>${txt}</span></a>`;
+    $('#menu').innerHTML = `${it('inicio', 'Inicio')}<div class="m-grupo">Valencia CF</div>${it('pases', 'Pases')}${it('partidos', 'Partidos')}`;
+    return;
+  }
   const devs = S.cuotas.filter((c) => c.estado === 'Devuelto' && c.personas > 0).length;
   const item = (id, txt, chapa = 0) => `<a href="#${id}" class="${v === id ? 'activo' : ''}">${svg(id)}<span>${txt}</span>${chapa ? `<span class="chapa">${chapa}</span>` : ''}</a>`;
   $('#menu').innerHTML = `
@@ -211,6 +224,7 @@ function pintar() {
   const f = VISTAS[v] || VISTAS.inicio;
   const soloAdmin = ['remesa', 'config', 'usuarios'];
   if (soloAdmin.includes(v) && !S.admin) { location.hash = 'inicio'; return; }
+  if (S.bus && !['inicio', 'pases', 'partidos'].includes(v)) { location.hash = 'inicio'; return; }
   app.innerHTML = f();
   pintarMenu(VISTAS[v] ? v : 'inicio');
   $('#menu').classList.remove('abierto');
@@ -256,6 +270,9 @@ document.addEventListener('input', (e) => {
 const ACC = {}, CAMBIO = {}, TECLEO = {};
 
 // ======================================================================= acceso
+const DOMINIO_USUARIOS = '@pvmuro.local';
+const aCorreo = (u) => { const t = String(u || '').trim().toLowerCase(); return t.includes('@') ? t : t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9._-]/g, '') + DOMINIO_USUARIOS; };
+const verUsuario = (e) => String(e || '').endsWith(DOMINIO_USUARIOS) ? String(e).slice(0, -DOMINIO_USUARIOS.length) : e;
 async function arrancar() {
   const { data } = await sb.auth.getSession();
   S.session = data.session;
@@ -267,7 +284,8 @@ async function arrancar() {
       <button class="btn negro" data-acc="salir">Salir</button></div>`;
     return;
   }
-  S.yo = p; S.admin = p.rol === 'admin';
+  S.yo = p; S.admin = p.rol === 'admin'; S.bus = p.rol === 'autobus';
+  document.body.classList.toggle('rol-bus', S.bus);
   document.body.classList.remove('modo-acceso');
   $('#cabecera').classList.remove('oculto');
   $('#menu').classList.remove('oculto');
@@ -304,7 +322,7 @@ async function pantallaLogin() {
     return;
   }
   marcoAcceso(`<form id="f-login">
-      <div class="campo"><label>Usuario</label><input id="l-email" type="email" autocomplete="username" placeholder="tu correo" required></div>
+      <div class="campo"><label>Usuario</label><input id="l-email" type="text" autocomplete="username" placeholder="tu correo o usuario" required></div>
       <div class="campo"><label>Contraseña</label><input id="l-pass" type="password" autocomplete="current-password" required></div>
       <div class="acc-olvido"><button type="button" class="enlace" data-acc="olvido">¿Has olvidado tu contraseña?</button></div>
       <button class="btn acc-btn" type="submit">Entrar</button>
@@ -314,8 +332,8 @@ async function pantallaLogin() {
   $('#f-login').addEventListener('submit', async (e) => {
     e.preventDefault();
     $('#l-err').textContent = '';
-    const { error } = await sb.auth.signInWithPassword({ email: val('l-email'), password: $('#l-pass').value });
-    if (error) { $('#l-err').textContent = 'Correo o contraseña incorrectos.'; return; }
+    const { error } = await sb.auth.signInWithPassword({ email: aCorreo(val('l-email')), password: $('#l-pass').value });
+    if (error) { $('#l-err').textContent = 'Usuario o contraseña incorrectos.'; return; }
     arrancar();
   });
 }
@@ -467,6 +485,15 @@ function tarjetaPartido() {
   </div>`;
 }
 VISTAS.inicio = () => {
+  if (S.bus) {
+    const hora = new Date().getHours();
+    return `<div class="barra"><h1>${hora < 14 ? 'Buenos días' : hora < 21 ? 'Buenas tardes' : 'Buenas noches'}, ${esc(nombrePila(S.yo.nombre || verUsuario(S.yo.email)))}</h1></div>
+    <div class="rejilla"><div class="c-7">${tarjetaPartido()}</div>
+      <div class="c-5"><div class="tarjeta"><h2>Accesos</h2><div class="accesos" style="grid-template-columns:1fr 1fr">
+        <button class="acceso-btn" data-ir="pases">${svg('pases')}<b>Pases</b><small>quién va a cada partido</small></button>
+        <button class="acceso-btn" data-ir="partidos">${svg('partidos')}<b>Partidos</b><small>calendario y avisos</small></button>
+      </div></div></div></div>`;
+  }
   const t = activa(), st = stats(t.nombre);
   const malos = S.socios.filter((s) => s.activo && !s.iban_ok);
   const devTodos = S.cuotas.filter((c) => c.estado === 'Devuelto' && c.personas > 0);
@@ -490,17 +517,13 @@ VISTAS.inicio = () => {
       <div class="tarjeta"><h2>Accesos rápidos</h2><div class="accesos">
         ${acc('socios', 'Socios', `${activos} activos`, 'socios')}
         ${S.admin ? acc('alta', 'Alta de socio', 'nuevo socio', '', 'altaSocio') : ''}
+        ${S.admin ? acc('baja', 'Baja de socio', 'dar de baja', '', 'elegirBaja') : ''}
         ${acc('temporada', 'Temporada', `${st.nPendientes} pendientes`, 'temporada')}
         ${S.admin ? acc('remesa', 'Remesa', 'fichero para el banco', 'remesa') : ''}
-        ${S.admin ? acc('check', 'Marcar cobrada', 'tras cargar el banco', '', 'marcarCobrada') : ''}
-        ${acc('devueltos', 'Devueltos', `${devTodos.length} sin resolver`, 'devueltos')}
         ${acc('abonos', 'Abonos', `${S.abonos.length} abonos`, 'abonos')}
         ${acc('resumen', 'Económico', 'cuotas y resúmenes', 'economico')}
         ${acc('pases', 'Pases', 'grupos y ventas', 'pases')}
         ${acc('informes', 'Justificantes', 'imprimir o PDF', 'informes')}
-        ${S.admin ? acc('temporada', 'Nueva temporada', esc(siguienteTemporada(S.temporadas[S.temporadas.length - 1].nombre)), '', 'nuevaTemporada') : ''}
-        ${S.admin && !t.cerrada ? acc('cierre', 'Cerrar temporada', esc(t.nombre), '', 'cerrarTemporada') : ''}
-        ${S.admin ? acc('descarga', 'Copia en Excel', 'todos los datos', '', 'copiaExcel') : ''}
       </div></div>
     </div>
     <div class="c-5">
@@ -586,7 +609,7 @@ VISTAS.pases = () => {
     const pasado = new Date(p.fecha) < Date.now() - 3 * 3600000;
     const as = asigDe(p.id);
     const col = p.tipo === 'reparto' ? (g ? `<b>Grupo ${g.num}</b> <span class="nota">· ${(g.personas || []).length} pers.</span>` : `<span class="${pasado ? 'nota' : 'mal'}">sin grupo</span>`)
-      : p.tipo === 'venta' ? `${as.filter((a) => a.comprador || a.precio).length} vendidas · ${eur(as.reduce((x, a) => x + Number(a.precio || 0), 0))}` : '—';
+      : p.tipo === 'venta' ? (S.bus ? 'venta' : `${as.filter((a) => a.comprador || a.precio).length} vendidas · ${eur(as.reduce((x, a) => x + Number(a.precio || 0), 0))}`) : '—';
     return `<tr class="clic ${p === prox ? 'vcf' : ''}" data-acc="abrirPartido" data-id="${p.id}" style="${pasado ? 'opacity:.55' : ''}">
       <td>${esc(fechaPartido(p.fecha))}</td><td><b>Valencia - ${esc(p.rival)}</b></td><td>${ETQ_TIPO[p.tipo]}</td><td>${col}</td></tr>`;
   }).join('');
@@ -600,7 +623,7 @@ VISTAS.pases = () => {
     <select data-cambio="tempPases">${ts.map((t) => `<option ${t === tSel ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
     ${S.admin ? '<button class="btn gris" data-acc="nuevoPartidoPena">+ Partido a mano</button>' : ''}</div>
   <div class="kpis">
-    <div class="kpi acento"><div class="et">Pases por partido</div><div class="val">${Math.min(NUM_PASES, abonosReparto().length)}</div><div class="sub">${S.abonos.length - abonosReparto().length} abonos personales fuera</div></div>
+    <div class="kpi acento"><div class="et">Pases por partido</div><div class="val">${Math.min(NUM_PASES, abonosReparto().length)}</div><div class="sub">${S.bus ? 'por partido' : (S.abonos.length - abonosReparto().length) + ' abonos personales fuera'}</div></div>
     <div class="kpi"><div class="et">Partidos en casa</div><div class="val">${ps.length}</div><div class="sub">${ps.filter((p) => p.tipo === 'reparto').length} de reparto · ${ps.filter((p) => p.tipo === 'venta').length} de venta</div></div>
     <div class="kpi"><div class="et">Grupos</div><div class="val">${usados.size} / ${S.grupos.length}</div><div class="sub">con partido asignado</div></div>
     <div class="kpi"><div class="et">Próximo</div><div class="val" style="font-size:16px">${prox ? 'Valencia - ' + esc(prox.rival) : '—'}</div><div class="sub">${prox ? esc(fechaPartido(prox.fecha)) + (prox.grupo ? ' · grupo ' + prox.grupo : '') : ''}</div></div>
@@ -625,6 +648,7 @@ function vistaPartidoPena(p) {
   const borrar = ed && !p.fd_id ? `<button class="btn rojo" data-acc="borrarPartidoPena" data-id="${p.id}">Borrar partido</button>` : '';
   if (p.tipo === 'sin_pases') return cab + `<div class="tarjeta"><p>Este partido no tiene pases.</p>${borrar}</div>`;
   const abs = abonosReparto().slice(0, NUM_PASES);
+  if (p.tipo === 'venta' && S.bus) return cab + '<div class="tarjeta"><p>Partido de <b>venta</b>: no hay reparto de pases.</p></div>';
   if (p.tipo === 'venta') {
     const total = as.reduce((x, a) => x + Number(a.precio || 0), 0);
     const filas = abs.map((ab) => {
@@ -1000,6 +1024,24 @@ ACC.guardarSocio = async (b) => {
   if (nombre !== s.nombre) await registrar('Cambio de nombre', nombre, s.nombre, nombre);
   if (iban !== (p.iban || '')) await registrar('Cambio de IBAN', nombre, mascara(p.iban), mascara(iban));
   cerrarModal(); await cargar(); pintar(); aviso('Cambios guardados.');
+};
+ACC.elegirBaja = () => {
+  const act = S.socios.filter((x) => x.activo);
+  abrirModal(`<h2>Baja de socio</h2><div class="form"><div class="campo ancho"><label>Socio</label>
+    <input id="baja-busca" placeholder="Escribe para buscar…" autocomplete="off"></div>
+    <div class="campo ancho"><select id="baja-sel" size="8" style="width:100%">${act.map((x) => `<option value="${x.num}">${esc(x.nombre)} · nº ${x.num}</option>`).join('')}</select></div></div>
+    <div class="acciones"><button class="btn gris" data-acc="cerrar">Cancelar</button><button class="btn rojo" data-acc="confirmarBaja">Dar de baja</button></div>`);
+  $('#baja-busca').addEventListener('input', (e) => {
+    const q = e.target.value.toLowerCase();
+    [...$('#baja-sel').options].forEach((o) => { o.hidden = !o.text.toLowerCase().includes(q); });
+    const v = [...$('#baja-sel').options].find((o) => !o.hidden); if (v) $('#baja-sel').value = v.value;
+  });
+  $('#baja-busca').focus();
+};
+ACC.confirmarBaja = () => {
+  const n = $('#baja-sel').value;
+  if (!n) return aviso('Elige un socio.', true);
+  ACC.bajaSocio({ dataset: { num: n } });
 };
 ACC.bajaSocio = async (b) => {
   const s = socio(Number(b.dataset.num)), t = activa();
@@ -1600,26 +1642,29 @@ VISTAS.usuarios = () => `<div class="barra">${volver}<h1>Usuarios</h1><button cl
     ${S.solicitudes.map((q) => `<tr><td>${fechaHora(q.fecha)}</td><td><b>${esc(q.nombre)}</b></td><td>${esc(q.email)}</td><td class="peq">${esc(q.mensaje || '')}</td>
       <td><button class="btn chico" data-acc="nuevoUsuario" data-sol="${q.id}">Dar acceso</button> <button class="btn gris chico" data-acc="descartarSolicitud" data-sol="${q.id}">Descartar</button></td></tr>`).join('')}
     </tbody></table></div><h2>Con acceso</h2>` : ''}
-  <p class="nota">Los usuarios de consulta ven socios, temporadas, devueltos, abonos y resúmenes, pero no pueden cambiar nada ni ver IBAN completos, teléfonos ni PIN. Solo tú eres administrador.</p>
+  <p class="nota">Los usuarios de «Autobús y pases» solo ven partidos, pases y el aviso del autobús: nada de cuotas, socios ni dinero. Los de consulta ven socios, temporadas, devueltos, abonos y resúmenes, pero no pueden cambiar nada ni ver IBAN completos, teléfonos ni PIN. Solo tú eres administrador.</p>
   <div class="tabla-env"><table><thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Desde</th><th></th></tr></thead><tbody>
-  ${S.perfiles.map((p) => `<tr><td>${esc(p.nombre || '')}</td><td>${esc(p.email)}</td><td>${p.rol === 'admin' ? '<b>Administrador</b>' : 'Consulta'}</td><td>${fecha(p.creado)}</td>
+  ${S.perfiles.map((p) => `<tr><td>${esc(p.nombre || '')}</td><td>${esc(verUsuario(p.email))}</td><td>${p.rol === 'admin' ? '<b>Administrador</b>' : p.rol === 'autobus' ? 'Autobús y pases' : 'Consulta'}</td><td>${fecha(p.creado)}</td>
     <td>${p.user_id === S.yo.user_id ? '<span class="nota">tú</span>' : `<button class="btn gris chico" data-acc="passUsuario" data-id="${p.user_id}">Cambiar contraseña</button>
       <button class="btn rojo chico" data-acc="borrarUsuario" data-id="${p.user_id}">Quitar acceso</button>`}</td></tr>`).join('')}
   </tbody></table></div>`;
-ACC.nuevoUsuario = (b) => { const sol = S.solicitudes.find((q) => String(q.id) === b?.dataset?.sol) || {}; abrirModal(`<h2>Nuevo usuario (solo consulta)</h2><div class="form">
+ACC.nuevoUsuario = (b) => { const sol = S.solicitudes.find((q) => String(q.id) === b?.dataset?.sol) || {}; abrirModal(`<h2>Nuevo usuario</h2><div class="form">
+  <div class="campo ancho"><label>Tipo de usuario</label><select id="u-rol">
+    <option value="lector">Consulta: ve socios, temporadas y resúmenes (sin cambiar nada)</option>
+    <option value="autobus">Autobús y pases: solo partidos, pases y avisos (nada económico)</option></select></div>
   <div class="campo"><label>Nombre</label><input id="u-nombre" value="${esc(sol.nombre || '')}"></div>
-  <div class="campo"><label>Correo</label><input id="u-email" type="email" value="${esc(sol.email || '')}"></div>
+  <div class="campo"><label>Correo o nombre de usuario</label><input id="u-email" type="text" value="${esc(sol.email || '')}" placeholder="ej.: autobus"></div>
   <div class="campo"><label>Contraseña provisional (mínimo 8)</label><input id="u-pass" value="${Math.random().toString(36).slice(2, 7)}-${Math.random().toString(36).slice(2, 7)}"></div></div>
   <p class="nota">Pásale la dirección de la web, su correo y esta contraseña. Podrá cambiarla en «Mi cuenta».</p>
   <div class="acciones"><button class="btn gris" data-acc="cerrar">Cancelar</button><button class="btn" data-acc="crearUsuario" data-sol="${sol.id || ''}">Crear usuario</button></div>`); };
 ACC.crearUsuario = async (b) => {
   b.disabled = true;
-  const r = await sb.functions.invoke('usuarios', { body: { accion: 'crear', email: val('u-email'), password: val('u-pass'), nombre: val('u-nombre') } });
+  const r = await sb.functions.invoke('usuarios', { body: { accion: 'crear', email: aCorreo(val('u-email')), password: val('u-pass'), nombre: val('u-nombre'), rol: $('#u-rol').value } });
   const err = await errorDe(r);
   if (err) { b.disabled = false; return aviso(err, true); }
   if (b.dataset.sol) await sb.from('solicitudes').update({ estado: 'aceptada' }).eq('id', Number(b.dataset.sol));
   await registrar('Acceso concedido', val('u-nombre') || val('u-email'));
-  const datos = `Web: ${location.origin}\nUsuario: ${val('u-email')}\nContraseña: ${val('u-pass')}`;
+  const datos = `Web: ${location.origin}${location.pathname}\nUsuario: ${verUsuario(aCorreo(val('u-email')))}\nContraseña: ${val('u-pass')}`;
   cerrarModal(); await cargar(); pintar();
   abrirModal(`<h2>Usuario creado</h2><p>Envíale estos datos:</p><textarea rows="4" style="width:100%" readonly>${esc(datos)}</textarea>
     <div class="acciones"><button class="btn" data-acc="cerrar">Hecho</button></div>`);
