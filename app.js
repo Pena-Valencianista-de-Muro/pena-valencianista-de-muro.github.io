@@ -1,0 +1,1071 @@
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
+import {
+  ESTADOS, esc, limpiarIban, ibanValido, ibanBonito, mascara, idAcreedor, eur, fecha, fechaHora, hoyIso, sello,
+  xmlSepa, csv, urlWhatsapp, siguienteTemporada, nombrePila,
+} from './util.js';
+
+const SUPABASE_URL = 'https://ejxdgyrffengmkmpuvjh.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVqeGRneXJmZmVuZ21rbXB1dmpoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyODA0NjEsImV4cCI6MjExMTg1NjQ2MX0.m6wO0dhs46PGZoP1Ho21FmxE-enRTH2XTrC2AMUcwIQ';
+const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const $ = (s) => document.querySelector(s);
+const app = $('#app');
+const S = {
+  session: null, yo: null, admin: false,
+  socios: [], priv: {}, temporadas: [], cuotas: [], bancos: [], config: {}, abonos: [], pins: {}, perfiles: [],
+  historial: [], remesas: [], solicitudes: [],
+  temporadaVista: null, filtroSocios: 'activos', busca: '', verPin: {},
+};
+
+// ======================================================================= utilidades de interfaz
+function aviso(txt, error = false) {
+  const a = $('#aviso');
+  a.textContent = txt;
+  a.className = 'aviso' + (error ? ' error' : '');
+  clearTimeout(aviso.t);
+  aviso.t = setTimeout(() => a.classList.add('oculto'), error ? 6000 : 3000);
+}
+function abrirModal(html) {
+  $('#modal-caja').innerHTML = html;
+  $('#modal').classList.remove('oculto');
+  const f = $('#modal-caja').querySelector('input,select,textarea');
+  if (f) f.focus();
+}
+function cerrarModal() { $('#modal').classList.add('oculto'); $('#modal-caja').innerHTML = ''; }
+$('#modal').addEventListener('mousedown', (e) => { if (e.target.id === 'modal') cerrarModal(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarModal(); });
+const val = (id) => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
+function descargar(nombre, contenido, tipo) {
+  const blob = contenido instanceof Blob ? contenido : new Blob([contenido], { type: tipo });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = nombre;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+let XLSX = null;
+async function xlsx() {
+  if (!XLSX) XLSX = await import('https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs');
+  return XLSX;
+}
+function imprimir(html) {
+  $('#imprimir').innerHTML = html;
+  setTimeout(() => window.print(), 50);
+}
+async function errorDe(r) {
+  if (!r.error) return null;
+  try { const j = await r.error.context.json(); return j.error || r.error.message; } catch { return r.error.message; }
+}
+function fallo(error) {
+  if (!error) return false;
+  console.error(error);
+  aviso('Error: ' + (error.message || error), true);
+  return true;
+}
+async function registrar(tipo, socio = null, antes = null, despues = null) {
+  await sb.from('historial').insert({ usuario: S.yo?.nombre || S.yo?.email, tipo, socio, antes, despues });
+}
+const volver = '<button class="volver" data-ir="inicio">◄ Inicio</button>';
+
+// ======================================================================= datos
+async function cargar() {
+  const q = (t, sel = '*') => sb.from(t).select(sel).range(0, 9999);
+  const peticiones = [q('socios'), q('temporadas'), q('cuotas'), q('bancos'), sb.from('config').select('*').eq('id', 1).maybeSingle(),
+    q('abonos'), q('perfiles'), sb.from('historial').select('*').order('fecha', { ascending: false }).limit(500),
+    sb.from('remesas').select('*').order('fecha', { ascending: false }).limit(200)];
+  if (S.admin) peticiones.push(q('socios_privado'), q('abonos_privado'), sb.from('solicitudes').select('*').eq('estado', 'pendiente').order('fecha'));
+  const r = await Promise.all(peticiones);
+  const err = r.find((x) => x.error);
+  if (err) throw err.error;
+  [S.socios, S.temporadas, S.cuotas, S.bancos] = [r[0].data, r[1].data, r[2].data, r[3].data];
+  S.config = r[4].data || {};
+  S.abonos = r[5].data; S.perfiles = r[6].data; S.historial = r[7].data; S.remesas = r[8].data;
+  S.socios.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  S.temporadas.sort((a, b) => a.nombre.localeCompare(b.nombre));
+  S.abonos.sort((a, b) => a.id - b.id);
+  S.priv = {}; S.pins = {};
+  if (S.admin) {
+    for (const p of r[9].data) S.priv[p.num] = p;
+    for (const p of r[10].data) S.pins[p.abono_id] = p.pin;
+    S.solicitudes = r[11].data || [];
+  }
+  pintarCabecera();
+}
+const activa = () => S.temporadas.find((t) => t.activa) || S.temporadas[S.temporadas.length - 1];
+const temp = (n) => S.temporadas.find((t) => t.nombre === n);
+const socio = (num) => S.socios.find((s) => s.num === num);
+const banco = (cod) => S.bancos.find((b) => b.codigo === cod);
+const cuotasDe = (t) => S.cuotas.filter((c) => c.temporada === t);
+const importe = (c) => c.personas * Number(temp(c.temporada)?.precio || 0);
+function ibanDe(s) { return S.admin ? (S.priv[s.num]?.iban || '') : ''; }
+function stats(t) {
+  const cs = cuotasDe(t);
+  const suma = (f) => cs.filter(f).reduce((a, c) => a + importe(c), 0);
+  return {
+    socios: cs.filter((c) => c.personas > 0).length,
+    personas: cs.reduce((a, c) => a + c.personas, 0),
+    total: suma(() => true),
+    cobrado: suma((c) => c.estado === 'Cobrado' || c.estado === 'Pagado en mano'),
+    devuelto: suma((c) => c.estado === 'Devuelto'),
+    pendiente: suma((c) => c.estado === 'Pendiente'),
+    sinMarcar: suma((c) => c.estado === 'Sin marcar'),
+    nDevueltos: cs.filter((c) => c.estado === 'Devuelto' && c.personas > 0).length,
+    nPendientes: cs.filter((c) => c.estado === 'Pendiente' && c.personas > 0).length,
+  };
+}
+const etq = (e) => `<span class="etq e-${esc(String(e).split(' ')[0])}">${esc(e)}</span>`;
+
+function pintarCabecera() {
+  $('#titulo').textContent = S.config.nombre_pena || 'Peña Valencianista';
+  const e = $('#escudo');
+  if (S.config.escudo_url && S.config.escudo_url.startsWith('https://')) {
+    e.style.backgroundImage = `url("${S.config.escudo_url.replace(/"/g, '')}")`;
+    e.classList.add('con-imagen'); e.textContent = '';
+  } else {
+    e.style.backgroundImage = ''; e.classList.remove('con-imagen'); e.textContent = 'Escudo';
+  }
+  $('#quien').textContent = `${S.yo.nombre || S.yo.email} · ${S.admin ? 'Administrador' : 'Consulta'}`;
+}
+
+// ======================================================================= navegación
+const VISTAS = {};
+function ir(v) { if (location.hash !== '#' + v) location.hash = v; else pintar(); }
+window.addEventListener('hashchange', () => pintar());
+function pintar() {
+  if (!S.yo) return;
+  const v = location.hash.slice(1) || 'inicio';
+  const f = VISTAS[v] || VISTAS.inicio;
+  const soloAdmin = ['remesa', 'config', 'usuarios'];
+  if (soloAdmin.includes(v) && !S.admin) { location.hash = 'inicio'; return; }
+  app.innerHTML = f();
+  window.scrollTo(0, 0);
+}
+document.addEventListener('click', async (e) => {
+  const n = e.target.closest('[data-ir]');
+  if (n) { e.preventDefault(); ir(n.dataset.ir); return; }
+  const a = e.target.closest('[data-acc]');
+  if (a && ACC[a.dataset.acc]) { e.preventDefault(); await ACC[a.dataset.acc](a); }
+});
+document.addEventListener('change', async (e) => {
+  const a = e.target.closest('[data-cambio]');
+  if (a && CAMBIO[a.dataset.cambio]) await CAMBIO[a.dataset.cambio](a);
+});
+document.addEventListener('input', (e) => {
+  const a = e.target.closest('[data-tecleo]');
+  if (a && TECLEO[a.dataset.tecleo]) TECLEO[a.dataset.tecleo](a);
+});
+const ACC = {}, CAMBIO = {}, TECLEO = {};
+
+// ======================================================================= acceso
+async function arrancar() {
+  const { data } = await sb.auth.getSession();
+  S.session = data.session;
+  if (!S.session) return pantallaLogin();
+  const { data: p, error } = await sb.from('perfiles').select('*').eq('user_id', S.session.user.id).maybeSingle();
+  if (error || !p) {
+    $('#cabecera').classList.add('oculto');
+    app.innerHTML = `<div class="login"><h1>Sin acceso</h1><p>Tu usuario (${esc(S.session.user.email)}) no tiene permiso para ver la tesorería. Pide acceso al administrador.</p>
+      <button class="btn negro" data-acc="salir">Salir</button></div>`;
+    return;
+  }
+  S.yo = p; S.admin = p.rol === 'admin';
+  document.body.classList.remove('modo-acceso');
+  $('.franja').classList.remove('oculto');
+  $('#cabecera').classList.remove('oculto');
+  try { await cargar(); } catch (err) { app.innerHTML = `<div class="login"><h1>Error</h1><p>${esc(err.message)}</p></div>`; return; }
+  pintar();
+}
+const ESCUDO_PUBLICO = `${SUPABASE_URL}/storage/v1/object/public/publico/escudo`;
+function marcoAcceso(tarjeta, sub = 'Gestión de socios, cuotas y abonos') {
+  document.body.classList.add('modo-acceso');
+  app.innerHTML = `<div class="acceso">
+    <div class="acc-logo"><img id="acc-escudo" alt="Escudo"><span id="acc-iniciales" class="oculto">PV</span></div>
+    <div class="acc-titulo">Peña Valencianista <span>Tesorería</span></div>
+    <div class="acc-sub">${sub}</div>
+    <div class="acc-card">${tarjeta}</div></div>`;
+  const img = $('#acc-escudo');
+  img.addEventListener('error', () => { img.remove(); $('#acc-iniciales').classList.remove('oculto'); });
+  img.src = ESCUDO_PUBLICO + '?v=' + Math.floor(Date.now() / 3600000);
+}
+async function pantallaLogin() {
+  $('#cabecera').classList.add('oculto');
+  $('.franja').classList.add('oculto');
+  const { data: hay } = await sb.rpc('hay_admin');
+  if (hay === false) {
+    marcoAcceso(`<p class="acc-nota">Primera vez: crea tu usuario de administrador. Solo se puede hacer una vez.</p>
+      <div class="campo"><label>Tu nombre</label><input id="b-nombre" autocomplete="name"></div>
+      <div class="campo"><label>Correo</label><input id="b-email" type="email" autocomplete="email"></div>
+      <div class="campo"><label>Contraseña (mínimo 8 caracteres)</label><input id="b-pass" type="password" autocomplete="new-password"></div>
+      <div class="campo"><label>Repite la contraseña</label><input id="b-pass2" type="password" autocomplete="new-password"></div>
+      <button class="btn acc-btn" data-acc="bootstrap">Crear administrador y entrar</button><div id="l-err" class="error-txt"></div>`, 'Configuración inicial');
+    return;
+  }
+  marcoAcceso(`<form id="f-login">
+      <div class="campo"><label>Usuario</label><input id="l-email" type="email" autocomplete="username" placeholder="tu correo" required></div>
+      <div class="campo"><label>Contraseña</label><input id="l-pass" type="password" autocomplete="current-password" required></div>
+      <div class="acc-olvido"><button type="button" class="enlace" data-acc="olvido">¿Has olvidado tu contraseña?</button></div>
+      <button class="btn acc-btn" type="submit">Entrar</button>
+    </form>
+    <div id="l-err" class="error-txt"></div>
+    <p class="acc-pie">¿No tienes cuenta? <button class="enlace" data-acc="pantallaSolicitud">Solicita acceso</button></p>`);
+  $('#f-login').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('#l-err').textContent = '';
+    const { error } = await sb.auth.signInWithPassword({ email: val('l-email'), password: $('#l-pass').value });
+    if (error) { $('#l-err').textContent = 'Correo o contraseña incorrectos.'; return; }
+    arrancar();
+  });
+}
+ACC.pantallaSolicitud = () => {
+  marcoAcceso(`<p class="acc-nota">Deja tus datos y el tesorero te dará acceso. Te llegarán tu usuario y contraseña.</p>
+    <div class="campo"><label>Nombre y apellidos</label><input id="s-nombre" autocomplete="name" maxlength="80"></div>
+    <div class="campo"><label>Correo</label><input id="s-email" type="email" autocomplete="email" maxlength="120"></div>
+    <div class="campo"><label>Mensaje (opcional)</label><input id="s-msg" maxlength="300" placeholder="p. ej. soy socio nº 12"></div>
+    <button class="btn acc-btn" data-acc="enviarSolicitud">Enviar solicitud</button><div id="l-err" class="error-txt"></div>
+    <p class="acc-pie"><button class="enlace" data-acc="volverLogin">◄ Volver a entrar</button></p>`, 'Solicitud de acceso');
+};
+ACC.volverLogin = () => pantallaLogin();
+ACC.enviarSolicitud = async (b) => {
+  const nombre = val('s-nombre'), email = val('s-email').toLowerCase();
+  if (nombre.length < 2) { $('#l-err').textContent = 'Escribe tu nombre.'; return; }
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { $('#l-err').textContent = 'El correo no es válido.'; return; }
+  b.disabled = true;
+  const { error } = await sb.from('solicitudes').insert({ nombre, email, mensaje: val('s-msg') || null });
+  if (error) { b.disabled = false; $('#l-err').textContent = 'No se pudo enviar. Inténtalo de nuevo.'; return; }
+  marcoAcceso(`<p style="margin:0">Solicitud enviada. Cuando el tesorero te dé acceso recibirás tu usuario y contraseña.</p>
+    <p class="acc-pie"><button class="enlace" data-acc="volverLogin">◄ Volver a entrar</button></p>`, 'Solicitud de acceso');
+};
+ACC.bootstrap = async () => {
+  const email = val('b-email'), password = $('#b-pass').value, nombre = val('b-nombre');
+  if (password !== $('#b-pass2').value) { $('#l-err').textContent = 'Las contraseñas no coinciden.'; return; }
+  const r = await sb.functions.invoke('usuarios', { body: { accion: 'bootstrap', email, password, nombre } });
+  const err = await errorDe(r);
+  if (err) { $('#l-err').textContent = err; return; }
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) { $('#l-err').textContent = error.message; return; }
+  arrancar();
+};
+ACC.olvido = async () => {
+  const email = val('l-email');
+  if (!email) { $('#l-err').textContent = 'Escribe primero tu correo.'; return; }
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+  $('#l-err').textContent = error ? error.message : 'Si el correo existe, te llegará un enlace para cambiar la contraseña. Si no llega, pide al administrador que te la cambie.';
+};
+sb.auth.onAuthStateChange((ev) => {
+  if (ev === 'PASSWORD_RECOVERY') {
+    abrirModal(`<h2>Nueva contraseña</h2><div class="campo"><label>Contraseña nueva (mínimo 8)</label><input id="r-pass" type="password"></div>
+      <div class="acciones"><button class="btn" data-acc="guardarPassPropia">Guardar</button></div>`);
+  }
+});
+ACC.salir = async () => { await sb.auth.signOut(); location.hash = ''; location.reload(); };
+$('#btn-salir').addEventListener('click', () => ACC.salir());
+$('#btn-cuenta').addEventListener('click', () => {
+  abrirModal(`<h2>Mi cuenta</h2><p class="nota">${esc(S.yo.email)} · ${S.admin ? 'Administrador' : 'Consulta'}</p>
+    <div class="campo"><label>Contraseña nueva (mínimo 8 caracteres)</label><input id="r-pass" type="password" autocomplete="new-password"></div>
+    <div class="acciones"><button class="btn gris" data-acc="cerrar">Cancelar</button><button class="btn" data-acc="guardarPassPropia">Cambiar contraseña</button></div>`);
+});
+ACC.guardarPassPropia = async () => {
+  const p = $('#r-pass').value;
+  if (p.length < 8) { aviso('Mínimo 8 caracteres.', true); return; }
+  const { error } = await sb.auth.updateUser({ password: p });
+  if (fallo(error)) return;
+  cerrarModal(); aviso('Contraseña cambiada.');
+  if (!S.yo) arrancar();
+};
+ACC.cerrar = () => cerrarModal();
+
+// ======================================================================= INICIO
+VISTAS.inicio = () => {
+  const t = activa(), st = stats(t.nombre);
+  const malos = S.socios.filter((s) => s.activo && !s.iban_ok);
+  const devTodos = S.cuotas.filter((c) => c.estado === 'Devuelto' && c.personas > 0);
+  const tile = (destino, txt, sub = '', accion = false, acc = null) =>
+    `<button class="tile${accion ? ' accion' : ''}" ${acc ? `data-acc="${acc}"` : `data-ir="${destino}"`}><span>${txt}</span><small>${sub}</small></button>`;
+  const alertas = [];
+  if (malos.length) alertas.push(`<div class="alerta roja">IBAN erróneo: ${malos.map((s) => esc(s.nombre)).join(', ')}. No entrarán en la remesa hasta corregirlo.</div>`);
+  if (devTodos.length) alertas.push(`<div class="alerta">Hay ${devTodos.length} recibo(s) devuelto(s) sin resolver.</div>`);
+  if (t.cerrada) alertas.push(`<div class="alerta">La temporada ${esc(t.nombre)} está cerrada. Crea la siguiente desde «Nueva temporada».</div>`);
+  if (S.admin && S.solicitudes.length) alertas.push(`<div class="alerta">${S.solicitudes.length} solicitud(es) de acceso pendiente(s). <button class="enlace" data-ir="usuarios">Ver</button></div>`);
+  if (S.admin && (!S.config.nombre_pena || !S.config.iban_pena || !S.config.acreedor_id))
+    alertas.push(`<div class="alerta">Faltan datos de la peña para generar el fichero SEPA. <button class="enlace" data-ir="config">Completar</button></div>`);
+  const activos = S.socios.filter((s) => s.activo).length;
+  return `
+  <div class="kpis">
+    <div class="kpi"><div class="et">Temporada</div><div class="val">${esc(t.nombre)}</div></div>
+    <div class="kpi"><div class="et">Socios activos</div><div class="val">${activos}</div></div>
+    <div class="kpi"><div class="et">Total temporada</div><div class="val">${eur(st.total)}</div></div>
+    <div class="kpi"><div class="et">Cobrado</div><div class="val">${eur(st.cobrado)}</div></div>
+    <div class="kpi"><div class="et">Pendiente</div><div class="val">${eur(st.pendiente)}</div></div>
+    <div class="kpi"><div class="et">Devuelto</div><div class="val">${eur(st.devuelto)}</div></div>
+  </div>
+  <div class="alertas">${alertas.join('')}</div>
+  <div class="secciones">
+    <div class="seccion"><h3>Socios</h3><div class="botones">
+      ${tile('socios', 'Ver socios', `${activos} activos`)}
+      ${S.admin ? tile('', 'Alta de socio', 'nuevo', true, 'altaSocio') : ''}
+      ${tile('abonos', 'Abonos del club', `${S.abonos.length} abonos`)}
+    </div></div>
+    <div class="seccion"><h3>Temporada y cobros</h3><div class="botones">
+      ${tile('temporada', 'Temporada ' + esc(t.nombre), t.cerrada ? 'cerrada' : `${st.nPendientes} pendientes`)}
+      ${tile('devueltos', 'Devueltos y morosos', `${devTodos.length}`)}
+      ${S.admin ? tile('', 'Nueva temporada', esc(siguienteTemporada(S.temporadas[S.temporadas.length - 1].nombre)), true, 'nuevaTemporada') : ''}
+      ${S.admin && !t.cerrada ? tile('', 'Cerrar temporada', esc(t.nombre), true, 'cerrarTemporada') : ''}
+    </div></div>
+    ${S.admin ? `<div class="seccion"><h3>Remesa</h3><div class="botones">
+      ${tile('remesa', 'Remesa del banco', `${st.nPendientes} recibos · ${eur(st.pendiente)}`)}
+      ${tile('', 'Marcar remesa como cobrada', '', true, 'marcarCobrada')}
+    </div></div>` : ''}
+    <div class="seccion"><h3>Informes</h3><div class="botones">
+      ${tile('resumen', 'Resumen por temporada')}
+      ${tile('informes', 'Justificantes y listados', 'para imprimir o PDF')}
+      ${tile('historial', 'Historial', 'cambios y remesas')}
+    </div></div>
+    ${S.admin ? `<div class="seccion"><h3>Ajustes</h3><div class="botones">
+      ${tile('config', 'Configuración', 'peña, bancos, escudo')}
+      ${tile('usuarios', 'Usuarios', `${S.perfiles.length} con acceso`)}
+      ${tile('', 'Descargar copia en Excel', 'todos los datos', true, 'copiaExcel')}
+    </div></div>` : ''}
+  </div>`;
+};
+
+// ======================================================================= SOCIOS
+VISTAS.socios = () => {
+  const b = S.busca.toLowerCase();
+  const lista = S.socios.filter((s) =>
+    (S.filtroSocios === 'todos' || (S.filtroSocios === 'activos') === s.activo) &&
+    (!b || s.nombre.toLowerCase().includes(b) || String(s.num) === b));
+  const cuentas = {};
+  if (S.admin) for (const p of Object.values(S.priv)) if (p.iban) cuentas[p.iban] = (cuentas[p.iban] || 0) + 1;
+  const filas = lista.map((s) => {
+    const ib = ibanDe(s);
+    const bc = banco(s.entidad);
+    return `<tr class="${S.admin ? 'clic' : ''} ${s.activo ? '' : 'baja'}" ${S.admin ? `data-acc="editarSocio" data-num="${s.num}"` : ''}>
+      <td class="num">${s.num}</td><td><b>${esc(s.nombre)}</b>${s.observaciones ? `<div class="nota peq">${esc(s.observaciones)}</div>` : ''}</td>
+      <td class="mono">${esc(S.admin ? ibanBonito(ib) : s.iban_mask || '')}${S.admin && cuentas[ib] > 1 ? ' <span class="etq e-Pendiente">compartida</span>' : ''}</td>
+      <td>${esc(bc ? bc.banco : s.entidad || '')}</td>
+      <td class="cen">${s.iban_ok ? '<span class="ok">✓</span>' : '<span class="mal">✗</span>'}</td>
+      <td class="mono">${esc(s.mandato_ref || '')}</td><td>${fecha(s.mandato_fecha)}</td>
+      <td>${s.activo ? 'Activo' : 'Baja ' + esc(s.baja_temporada || '')}</td>
+      ${S.admin ? `<td>${esc(S.priv[s.num]?.telefono || '')}</td>` : ''}
+    </tr>`;
+  }).join('');
+  return `<div class="barra">${volver}<h1>Socios</h1>
+    <input type="search" class="buscador" placeholder="Buscar por nombre o nº" value="${esc(S.busca)}" data-tecleo="buscar">
+    <select class="celda" data-cambio="filtroSocios">
+      ${['activos', 'bajas', 'todos'].map((f) => `<option value="${f}" ${S.filtroSocios === f ? 'selected' : ''}>${f[0].toUpperCase() + f.slice(1)}</option>`).join('')}
+    </select>
+    ${S.admin ? '<button class="btn" data-acc="altaSocio">+ Alta de socio</button>' : ''}</div>
+    ${S.admin ? '<p class="nota">Pulsa en un socio para ver su ficha, cambiar datos o darle de baja.</p>' : '<p class="nota">Los IBAN aparecen ocultos. Solo el administrador puede hacer cambios.</p>'}
+    <div class="tabla-env"><table><thead><tr><th class="num">Nº</th><th>Nombre</th><th>IBAN</th><th>Banco</th><th class="cen">IBAN</th><th>Mandato</th><th>Firma</th><th>Estado</th>${S.admin ? '<th>Teléfono</th>' : ''}</tr></thead>
+    <tbody>${filas || '<tr><td colspan="9">Ningún socio coincide.</td></tr>'}</tbody></table></div>`;
+};
+TECLEO.buscar = (el) => {
+  S.busca = el.value;
+  const pos = el.selectionStart;
+  app.innerHTML = VISTAS.socios();
+  const n = app.querySelector('input[type=search]');
+  n.focus(); n.setSelectionRange(pos, pos);
+};
+CAMBIO.filtroSocios = (el) => { S.filtroSocios = el.value; pintar(); };
+TECLEO.ibanForm = (el) => {
+  const s = limpiarIban(el.value), out = $('#iban-check');
+  if (!out) return;
+  if (!s) { out.textContent = ''; return; }
+  const bc = banco(s.slice(4, 8));
+  const otro = S.socios.find((x) => S.priv[x.num]?.iban === s && String(x.num) !== el.dataset.num);
+  out.innerHTML = (ibanValido(s) ? '<span class="ok">IBAN correcto</span>' : '<span class="mal">IBAN incorrecto</span>') +
+    (bc ? ` · ${esc(bc.banco)} (${esc(bc.bic || 'sin BIC')})` : s.length >= 8 ? ' · <span class="mal">banco no está en la lista</span>' : '') +
+    (otro ? ` · <span class="mal">ya lo usa ${esc(otro.nombre)}</span>` : '');
+};
+function formSocio(s = null) {
+  const p = s ? S.priv[s.num] || {} : {};
+  const t = activa();
+  const cuotaAct = s ? S.cuotas.find((c) => c.socio_num === s.num && c.temporada === t.nombre) : null;
+  return `<div class="form">
+    <div class="campo ancho"><label>Nombre y apellidos</label><input id="f-nombre" value="${esc(s?.nombre || '')}"></div>
+    <div class="campo ancho"><label>IBAN</label><input id="f-iban" class="mono" value="${esc(ibanBonito(p.iban || ''))}" data-tecleo="ibanForm" data-num="${s?.num || ''}">
+      <div class="ayuda" id="iban-check"></div></div>
+    <div class="campo"><label>Teléfono</label><input id="f-tel" value="${esc(p.telefono || '')}" inputmode="tel"></div>
+    <div class="campo"><label>Email</label><input id="f-email" type="email" value="${esc(p.email || '')}"></div>
+    <div class="campo"><label>Fecha firma del mandato</label><input id="f-firma" type="date" value="${esc(s?.mandato_fecha || hoyIso())}"></div>
+    ${s ? '' : `<div class="campo"><label>Personas (temporada ${esc(t.nombre)})</label><input id="f-pers" type="number" min="0" max="20" value="1"></div>`}
+    <div class="campo ancho"><label>Observaciones</label><textarea id="f-obs" rows="2">${esc(s?.observaciones || '')}</textarea></div>
+    ${s && cuotaAct ? `<div class="campo ancho nota">Cuota ${esc(t.nombre)}: ${cuotaAct.personas} persona(s) · ${etq(cuotaAct.estado)}</div>` : ''}
+  </div>`;
+}
+ACC.altaSocio = () => {
+  const n = Math.max(0, ...S.socios.map((s) => s.num)) + 1;
+  const m = Math.max(0, ...S.socios.map((s) => Number(String(s.mandato_ref || '').replace(/\D/g, '')) || 0)) + 1;
+  abrirModal(`<h2>Alta de socio</h2><p class="nota">Se le asignará el nº ${n} y la referencia de mandato CL${String(m).padStart(3, '0')}.</p>
+    ${formSocio()}<div class="acciones"><button class="btn gris" data-acc="cerrar">Cancelar</button><button class="btn" data-acc="guardarAlta">Guardar alta</button></div>`);
+};
+ACC.guardarAlta = async (b) => {
+  const nombre = val('f-nombre').toUpperCase().replace(/\s+/g, ' ');
+  const iban = limpiarIban(val('f-iban'));
+  const pers = Number(val('f-pers') || 1);
+  if (!nombre) return aviso('Falta el nombre.', true);
+  if (S.socios.some((s) => s.nombre === nombre)) return aviso('Ya hay un socio con ese nombre.', true);
+  if (!ibanValido(iban)) return aviso('El IBAN no es correcto.', true);
+  const otro = S.socios.find((x) => S.priv[x.num]?.iban === iban);
+  if (otro && !confirm(`Ese IBAN ya lo usa ${otro.nombre}. ¿Pagan desde la misma cuenta?`)) return;
+  b.disabled = true;
+  const num = Math.max(0, ...S.socios.map((s) => s.num)) + 1;
+  const mand = 'CL' + String(Math.max(0, ...S.socios.map((s) => Number(String(s.mandato_ref || '').replace(/\D/g, '')) || 0)) + 1).padStart(3, '0');
+  const t = activa();
+  let r = await sb.from('socios').insert({ num, nombre, mandato_ref: mand, mandato_fecha: val('f-firma') || hoyIso(), alta_temporada: t.nombre, activo: true, observaciones: val('f-obs') || null });
+  if (fallo(r.error)) { b.disabled = false; return; }
+  r = await sb.from('socios_privado').insert({ num, iban, telefono: val('f-tel') || null, email: val('f-email') || null });
+  if (fallo(r.error)) { b.disabled = false; return; }
+  if (pers > 0 && !t.cerrada) await sb.from('cuotas').insert({ temporada: t.nombre, socio_num: num, personas: pers, estado: 'Pendiente' });
+  await registrar('Alta', nombre, null, `Nº ${num} · ${mand}`);
+  cerrarModal(); await cargar(); pintar();
+  aviso(`Alta guardada: ${nombre} (nº ${num}, mandato ${mand}). Recuerda guardar la orden de domiciliación firmada.`);
+};
+ACC.editarSocio = (el) => {
+  const s = socio(Number(el.dataset.num));
+  const hist = S.cuotas.filter((c) => c.socio_num === s.num).sort((a, b) => a.temporada.localeCompare(b.temporada));
+  const ab = S.abonos.filter((a) => a.socio_num === s.num);
+  abrirModal(`<h2>Nº ${s.num} · ${esc(s.nombre)}</h2>
+    <p class="nota">Mandato ${esc(s.mandato_ref || '')} · alta ${esc(s.alta_temporada || '')} · ${s.activo ? 'Activo' : 'De baja desde ' + esc(s.baja_temporada || '')}</p>
+    ${formSocio(s)}
+    <h2>Cuotas</h2><div class="tabla-env"><table><thead><tr><th>Temporada</th><th class="cen">Personas</th><th class="num">Importe</th><th>Estado</th></tr></thead><tbody>
+    ${hist.map((c) => `<tr><td>${esc(c.temporada)}</td><td class="cen">${c.personas}</td><td class="num">${eur(importe(c))}</td><td>${etq(c.estado)}</td></tr>`).join('') || '<tr><td colspan="4">Sin cuotas</td></tr>'}
+    </tbody></table></div>
+    ${ab.length ? `<p class="nota">Abonos a su nombre: ${ab.map((a) => esc(a.titular) + ' (' + esc(a.num_abonado) + ')').join(', ')}</p>` : ''}
+    <div class="acciones">
+      ${s.activo ? `<button class="btn rojo" data-acc="bajaSocio" data-num="${s.num}">Dar de baja</button>` : `<button class="btn negro" data-acc="reactivarSocio" data-num="${s.num}">Reactivar</button>`}
+      <span style="flex:1"></span>
+      <button class="btn gris" data-acc="cerrar">Cancelar</button><button class="btn" data-acc="guardarSocio" data-num="${s.num}">Guardar cambios</button></div>`);
+  TECLEO.ibanForm($('#f-iban'));
+};
+ACC.guardarSocio = async (b) => {
+  const s = socio(Number(b.dataset.num)), p = S.priv[s.num] || {};
+  const nombre = val('f-nombre').toUpperCase().replace(/\s+/g, ' ');
+  const iban = limpiarIban(val('f-iban'));
+  if (!nombre) return aviso('Falta el nombre.', true);
+  if (nombre !== s.nombre && S.socios.some((x) => x.nombre === nombre)) return aviso('Ya hay un socio con ese nombre.', true);
+  if (iban && !ibanValido(iban) && !confirm('El IBAN no es correcto. ¿Guardarlo igualmente? No entrará en la remesa.')) return;
+  b.disabled = true;
+  let r = await sb.from('socios').update({ nombre, mandato_fecha: val('f-firma') || null, observaciones: val('f-obs') || null }).eq('num', s.num);
+  if (fallo(r.error)) { b.disabled = false; return; }
+  r = await sb.from('socios_privado').upsert({ num: s.num, iban, telefono: val('f-tel') || null, email: val('f-email') || null });
+  if (fallo(r.error)) { b.disabled = false; return; }
+  if (nombre !== s.nombre) await registrar('Cambio de nombre', nombre, s.nombre, nombre);
+  if (iban !== (p.iban || '')) await registrar('Cambio de IBAN', nombre, mascara(p.iban), mascara(iban));
+  cerrarModal(); await cargar(); pintar(); aviso('Cambios guardados.');
+};
+ACC.bajaSocio = async (b) => {
+  const s = socio(Number(b.dataset.num)), t = activa();
+  if (!confirm(`¿Dar de baja a ${s.nombre}? Se conserva su ficha y su histórico.`)) return;
+  let r = await sb.from('socios').update({ activo: false, baja_temporada: t.nombre }).eq('num', s.num);
+  if (fallo(r.error)) return;
+  const c = S.cuotas.find((x) => x.socio_num === s.num && x.temporada === t.nombre);
+  if (c && c.estado === 'Pendiente' && !t.cerrada && confirm(`Tiene la cuota de ${t.nombre} pendiente. ¿Se la quito para que no se le cobre?`))
+    await sb.from('cuotas').update({ personas: 0, estado: 'No paga' }).eq('id', c.id);
+  await registrar('Baja', s.nombre, 'Activo', 'Baja ' + t.nombre);
+  cerrarModal(); await cargar(); pintar(); aviso(`${s.nombre} dado de baja.`);
+};
+ACC.reactivarSocio = async (b) => {
+  const s = socio(Number(b.dataset.num)), t = activa();
+  let r = await sb.from('socios').update({ activo: true, baja_temporada: null }).eq('num', s.num);
+  if (fallo(r.error)) return;
+  if (!t.cerrada) {
+    const c = S.cuotas.find((x) => x.socio_num === s.num && x.temporada === t.nombre);
+    if (c) await sb.from('cuotas').update({ personas: Math.max(1, c.personas), estado: 'Pendiente' }).eq('id', c.id);
+    else await sb.from('cuotas').insert({ temporada: t.nombre, socio_num: s.num, personas: 1, estado: 'Pendiente' });
+  }
+  await registrar('Reactivación', s.nombre, 'Baja', 'Activo');
+  cerrarModal(); await cargar(); pintar(); aviso(`${s.nombre} vuelve a estar activo.`);
+};
+
+// ======================================================================= TEMPORADA
+VISTAS.temporada = () => {
+  const tn = S.temporadaVista && temp(S.temporadaVista) ? S.temporadaVista : activa().nombre;
+  const t = temp(tn), st = stats(tn), edit = S.admin && !t.cerrada;
+  const cs = cuotasDe(tn).map((c) => ({ ...c, s: socio(c.socio_num) })).sort((a, b) => a.s.nombre.localeCompare(b.s.nombre, 'es'));
+  const filas = cs.map((c) => `<tr>
+    <td><b>${esc(c.s.nombre)}</b> <span class="nota">nº ${c.s.num}</span></td>
+    <td class="cen">${edit ? `<input class="celda n" type="number" min="0" max="20" value="${c.personas}" data-cambio="personas" data-id="${c.id}">` : c.personas}</td>
+    <td class="num">${eur(importe(c))}</td>
+    <td>${edit ? `<select class="celda" data-cambio="estado" data-id="${c.id}">${ESTADOS.map((e) => `<option ${e === c.estado ? 'selected' : ''}>${e}</option>`).join('')}</select>` : etq(c.estado)}</td>
+    <td>${edit ? `<input class="celda" style="width:100%" value="${esc(c.observaciones || '')}" data-cambio="obsCuota" data-id="${c.id}">` : esc(c.observaciones || '')}</td>
+    <td class="cen">${c.s.iban_ok ? '<span class="ok">✓</span>' : '<span class="mal">✗</span>'}</td>
+    ${edit ? `<td class="cen"><button class="btn gris chico" title="Quitar de la temporada" data-acc="quitarCuota" data-id="${c.id}">✕</button></td>` : ''}
+  </tr>`).join('');
+  return `<div class="barra">${volver}<h1>Temporada</h1>
+    <select class="celda" data-cambio="verTemporada">${S.temporadas.map((x) => `<option ${x.nombre === tn ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select>
+    ${t.activa ? '<span class="etq e-Cobrado">activa</span>' : ''}${t.cerrada ? '<span class="etq e-No">cerrada</span>' : ''}</div>
+  <div class="kpis">
+    <div class="kpi"><div class="et">Precio / persona</div><div class="val">${eur(t.precio)}</div></div>
+    <div class="kpi"><div class="et">Socios · personas</div><div class="val">${st.socios} · ${st.personas}</div></div>
+    <div class="kpi"><div class="et">Total</div><div class="val">${eur(st.total)}</div></div>
+    <div class="kpi"><div class="et">Cobrado</div><div class="val">${eur(st.cobrado)}</div></div>
+    <div class="kpi"><div class="et">Pendiente</div><div class="val">${eur(st.pendiente)}</div></div>
+    <div class="kpi"><div class="et">Devuelto</div><div class="val">${eur(st.devuelto)}</div></div>
+  </div>
+  ${S.admin ? `<div class="barra">
+    ${edit ? '<button class="btn negro" data-acc="anadirCuota">+ Añadir socio</button>' : ''}
+    ${edit && t.activa ? '<button class="btn" data-acc="marcarCobrada">Marcar remesa como cobrada</button>' : ''}
+    ${!t.cerrada ? `<button class="btn" data-acc="cerrarTemporada" data-t="${esc(tn)}">Cerrar temporada</button>` : `<button class="btn gris" data-acc="reabrir" data-t="${esc(tn)}">Reabrir temporada</button>`}
+  </div>` : ''}
+  ${t.cerrada ? `<p class="nota">Temporada cerrada el ${fechaHora(t.cerrada_en)}: solo lectura.</p>` : S.admin ? '<p class="nota">Los cambios se guardan solos. Solo van a la remesa los recibos en «Pendiente».</p>' : ''}
+  <div class="tabla-env"><table><thead><tr><th>Socio</th><th class="cen">Personas</th><th class="num">Importe</th><th>Estado</th><th>Observaciones</th><th class="cen">IBAN</th>${edit ? '<th></th>' : ''}</tr></thead>
+  <tbody>${filas || '<tr><td colspan="7">Sin socios en esta temporada.</td></tr>'}</tbody></table></div>`;
+};
+CAMBIO.verTemporada = (el) => { S.temporadaVista = el.value; pintar(); };
+async function actualizarCuota(id, cambios) {
+  const { error } = await sb.from('cuotas').update(cambios).eq('id', id);
+  if (fallo(error)) return false;
+  Object.assign(S.cuotas.find((c) => c.id === id), cambios);
+  return true;
+}
+CAMBIO.personas = async (el) => { const n = Math.max(0, Math.min(20, Number(el.value) || 0)); if (await actualizarCuota(Number(el.dataset.id), { personas: n })) { pintar(); aviso('Guardado.'); } };
+CAMBIO.estado = async (el) => { if (await actualizarCuota(Number(el.dataset.id), { estado: el.value })) { pintar(); aviso('Guardado.'); } };
+CAMBIO.obsCuota = async (el) => { if (await actualizarCuota(Number(el.dataset.id), { observaciones: el.value.trim() || null })) aviso('Guardado.'); };
+ACC.quitarCuota = async (el) => {
+  const c = S.cuotas.find((x) => x.id === Number(el.dataset.id));
+  if (!confirm(`¿Quitar a ${socio(c.socio_num).nombre} de la temporada ${c.temporada}?`)) return;
+  const { error } = await sb.from('cuotas').delete().eq('id', c.id);
+  if (fallo(error)) return;
+  await registrar('Quitado de temporada', socio(c.socio_num).nombre, c.temporada);
+  await cargar(); pintar();
+};
+ACC.anadirCuota = () => {
+  const tn = S.temporadaVista || activa().nombre;
+  const dentro = new Set(cuotasDe(tn).map((c) => c.socio_num));
+  const libres = S.socios.filter((s) => s.activo && !dentro.has(s.num));
+  if (!libres.length) return aviso('Todos los socios activos ya están en esta temporada. Para uno nuevo usa «Alta de socio».');
+  abrirModal(`<h2>Añadir socio a ${esc(tn)}</h2><div class="form">
+    <div class="campo ancho"><label>Socio</label><select id="a-socio">${libres.map((s) => `<option value="${s.num}">${esc(s.nombre)}</option>`).join('')}</select></div>
+    <div class="campo"><label>Personas</label><input id="a-pers" type="number" min="0" max="20" value="1"></div></div>
+    <div class="acciones"><button class="btn gris" data-acc="cerrar">Cancelar</button><button class="btn" data-acc="guardarCuota" data-t="${esc(tn)}">Añadir</button></div>`);
+};
+ACC.guardarCuota = async (b) => {
+  const { error } = await sb.from('cuotas').insert({ temporada: b.dataset.t, socio_num: Number(val('a-socio')), personas: Number(val('a-pers') || 1), estado: 'Pendiente' });
+  if (fallo(error)) return;
+  cerrarModal(); await cargar(); pintar(); aviso('Socio añadido.');
+};
+ACC.marcarCobrada = async () => {
+  const t = activa(), st = stats(t.nombre);
+  if (!st.nPendientes) return aviso('No hay recibos pendientes.');
+  if (!confirm(`Se marcarán como «Cobrado» los ${st.nPendientes} recibos pendientes de ${t.nombre} (${eur(st.pendiente)}), salvo los que tengan el IBAN mal.\n\nHazlo cuando el banco haya cargado la remesa. Después marca los devueltos.`)) return;
+  const { data, error } = await sb.rpc('marcar_cobrada', { p_temp: t.nombre });
+  if (fallo(error)) return;
+  await cargar(); pintar(); aviso(`${data} recibos marcados como cobrados.`);
+};
+ACC.nuevaTemporada = () => {
+  const ult = S.temporadas[S.temporadas.length - 1];
+  const nueva = siguienteTemporada(ult.nombre);
+  abrirModal(`<h2>Nueva temporada ${esc(nueva)}</h2>
+    <p>Se crea con todos los socios activos (${S.socios.filter((s) => s.activo).length}), con las personas de ${esc(ult.nombre)} y en «Pendiente». Pasará a ser la temporada activa.</p>
+    <div class="form"><div class="campo"><label>Precio por persona (€)</label><input id="n-precio" type="number" step="0.01" min="0" value="${Number(ult.precio)}"></div></div>
+    ${!ult.cerrada ? `<p class="nota">Consejo: cierra antes la temporada ${esc(ult.nombre)} para guardar su resumen y bloquearla.</p>` : ''}
+    <div class="acciones"><button class="btn gris" data-acc="cerrar">Cancelar</button><button class="btn" data-acc="crearTemporada">Crear temporada</button></div>`);
+};
+ACC.crearTemporada = async (b) => {
+  const precio = Number(val('n-precio'));
+  if (!(precio >= 0)) return aviso('Precio no válido.', true);
+  b.disabled = true;
+  const { data, error } = await sb.rpc('nueva_temporada', { p_precio: precio });
+  if (fallo(error)) { b.disabled = false; return; }
+  cerrarModal(); S.temporadaVista = data; await cargar(); ir('temporada'); aviso(`Temporada ${data} creada.`);
+};
+
+// ---------- 55. Cierre de temporada
+ACC.cerrarTemporada = async (el) => {
+  const tn = el.dataset.t || activa().nombre;
+  const st = stats(tn), t = temp(tn);
+  const esUltima = S.temporadas[S.temporadas.length - 1].nombre === tn;
+  abrirModal(`<h2>Cerrar la temporada ${esc(tn)}</h2>
+    <div class="kpis"><div class="kpi"><div class="et">Total</div><div class="val">${eur(st.total)}</div></div>
+      <div class="kpi"><div class="et">Cobrado</div><div class="val">${eur(st.cobrado)}</div></div>
+      <div class="kpi"><div class="et">Devuelto</div><div class="val">${eur(st.devuelto)}</div></div>
+      <div class="kpi"><div class="et">Pendiente</div><div class="val">${eur(st.pendiente)}</div></div></div>
+    ${st.nPendientes ? `<div class="alerta">Quedan ${st.nPendientes} recibos en «Pendiente».</div>` : ''}
+    ${st.nDevueltos ? `<div class="alerta">Hay ${st.nDevueltos} devueltos sin cobrar: seguirán apareciendo en Devueltos.</div>` : ''}
+    <p>Al cerrarla se guarda el resumen, la temporada queda <b>bloqueada</b> (solo lectura) y se descargan el Excel de la temporada y el informe de cierre para imprimir o guardar en PDF.</p>
+    ${esUltima ? `<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="c-nueva" checked> Crear a continuación la temporada ${esc(siguienteTemporada(tn))} con precio
+      <input id="c-precio" type="number" step="0.01" class="celda n" style="width:80px" value="${Number(t.precio)}"> €</label>` : ''}
+    <div class="acciones"><button class="btn gris" data-acc="cerrar">Cancelar</button><button class="btn" data-acc="confirmarCierre" data-t="${esc(tn)}">Cerrar temporada</button></div>`);
+};
+ACC.confirmarCierre = async (b) => {
+  const tn = b.dataset.t;
+  const crear = $('#c-nueva')?.checked, precio = Number(val('c-precio'));
+  b.disabled = true;
+  const { error } = await sb.rpc('cerrar_temporada', { p_temp: tn });
+  if (fallo(error)) { b.disabled = false; return; }
+  await cargar();
+  await excelTemporada(tn);
+  let nueva = null;
+  if (crear) {
+    const r = await sb.rpc('nueva_temporada', { p_precio: precio });
+    if (!fallo(r.error)) nueva = r.data;
+    await cargar();
+  }
+  cerrarModal();
+  S.temporadaVista = nueva || tn; ir('temporada');
+  aviso(`Temporada ${tn} cerrada.` + (nueva ? ` Creada la ${nueva}.` : ''));
+  imprimir(informeCierre(tn));
+};
+ACC.reabrir = async (el) => {
+  if (!confirm(`¿Reabrir la temporada ${el.dataset.t}? Se podrá volver a modificar.`)) return;
+  const { error } = await sb.rpc('reabrir_temporada', { p_temp: el.dataset.t });
+  if (fallo(error)) return;
+  await cargar(); pintar();
+};
+async function excelTemporada(tn) {
+  const X = await xlsx();
+  const t = temp(tn), st = stats(tn);
+  const filas = [['Nº', 'Socio', 'Personas', 'Importe', 'Estado', 'Observaciones']];
+  cuotasDe(tn).map((c) => ({ ...c, s: socio(c.socio_num) })).sort((a, b) => a.s.nombre.localeCompare(b.s.nombre, 'es'))
+    .forEach((c) => filas.push([c.s.num, c.s.nombre, c.personas, importe(c), c.estado, c.observaciones || '']));
+  const res = [['Temporada', tn], ['Precio por persona', Number(t.precio)], ['Socios con cuota', st.socios], ['Personas', st.personas],
+    ['Total', st.total], ['Cobrado', st.cobrado], ['Devuelto', st.devuelto], ['Pendiente', st.pendiente], ['Sin marcar', st.sinMarcar],
+    ['Cerrada', t.cerrada ? fechaHora(t.cerrada_en) : 'No']];
+  const wb = X.utils.book_new();
+  X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(res), 'Resumen');
+  X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(filas), 'Cuotas');
+  X.writeFile(wb, `Temporada_${tn}.xlsx`);
+}
+function informeCierre(tn) {
+  const t = temp(tn), st = stats(tn);
+  const cs = cuotasDe(tn).map((c) => ({ ...c, s: socio(c.socio_num) })).sort((a, b) => a.s.nombre.localeCompare(b.s.nombre, 'es'));
+  const pend = cs.filter((c) => ['Devuelto', 'Pendiente'].includes(c.estado) && c.personas > 0);
+  return `<div class="doc"><h1>INFORME DE CIERRE · TEMPORADA ${esc(tn)}</h1><div class="sub">${esc(S.config.nombre_pena || 'Peña Valencianista')}</div>
+    <table><tbody>
+      <tr><td>Precio por persona</td><td class="num">${eur(t.precio)}</td></tr>
+      <tr><td>Socios con cuota · personas</td><td class="num">${st.socios} · ${st.personas}</td></tr>
+      <tr><td><b>Total a cobrar</b></td><td class="num"><b>${eur(st.total)}</b></td></tr>
+      <tr><td>Cobrado (incluye pagos en mano)</td><td class="num">${eur(st.cobrado)}</td></tr>
+      <tr><td>Devuelto</td><td class="num">${eur(st.devuelto)}</td></tr>
+      <tr><td>Pendiente</td><td class="num">${eur(st.pendiente)}</td></tr>
+      ${st.sinMarcar ? `<tr><td>Sin marcar</td><td class="num">${eur(st.sinMarcar)}</td></tr>` : ''}
+    </tbody></table>
+    ${pend.length ? `<h2>Recibos sin cobrar</h2><table><thead><tr><th>Socio</th><th>Estado</th><th class="num">Importe</th></tr></thead><tbody>
+      ${pend.map((c) => `<tr><td>${esc(c.s.nombre)}</td><td>${esc(c.estado)}</td><td class="num">${eur(importe(c))}</td></tr>`).join('')}</tbody></table>` : '<p>Todas las cuotas de la temporada están cobradas.</p>'}
+    <p class="firma">${t.cerrada ? 'Cerrada el ' + fechaHora(t.cerrada_en) : 'Generado el ' + fechaHora(new Date().toISOString())}<br><br>El tesorero${S.config.tesorero ? ': ' + esc(S.config.tesorero) : ''}</p></div>`;
+}
+
+// ======================================================================= REMESA
+function recibosRemesa() {
+  const t = activa();
+  return cuotasDe(t.nombre).filter((c) => c.estado === 'Pendiente' && c.personas > 0).map((c) => {
+    const s = socio(c.socio_num), iban = S.priv[s.num]?.iban || '', bc = banco(iban.slice(4, 8));
+    let problema = '';
+    if (!ibanValido(iban)) problema = 'IBAN erróneo';
+    else if (!bc?.bic) problema = 'Falta BIC (añade el banco en Configuración)';
+    else if (!s.mandato_fecha) problema = 'Falta fecha de mandato';
+    else if (!s.mandato_ref) problema = 'Falta referencia de mandato';
+    return { s, nombre: s.nombre, iban, bic: bc?.bic || '', importe: importe(c), mandato: s.mandato_ref || '', firma: s.mandato_fecha || '', concepto: t.concepto || `CUOTA ANUAL ${t.nombre}`, problema };
+  }).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+}
+VISTAS.remesa = () => {
+  const t = activa(), rs = recibosRemesa(), malos = rs.filter((r) => r.problema);
+  const total = rs.reduce((a, r) => a + r.importe, 0);
+  const faltan = [];
+  if (!S.config.nombre_pena) faltan.push('nombre de la peña');
+  if (!ibanValido(S.config.iban_pena)) faltan.push('IBAN de la peña');
+  if (!S.config.acreedor_id) faltan.push('identificador de acreedor');
+  if (!S.config.fecha_cobro || S.config.fecha_cobro <= hoyIso()) faltan.push('fecha de cobro (posterior a hoy)');
+  return `<div class="barra">${volver}<h1>Remesa · ${esc(t.nombre)}</h1></div>
+  <div class="kpis"><div class="kpi"><div class="et">Recibos</div><div class="val">${rs.length}</div></div>
+    <div class="kpi"><div class="et">Total</div><div class="val">${eur(total)}</div></div>
+    <div class="kpi"><div class="et">Con problemas</div><div class="val ${malos.length ? 'mal' : ''}">${malos.length}</div></div>
+    <div class="kpi"><div class="et">Fecha de cobro</div><div class="val">${S.config.fecha_cobro ? fecha(S.config.fecha_cobro) : '—'}</div></div></div>
+  ${malos.length ? `<div class="alerta roja">No se puede exportar hasta corregir: ${malos.map((r) => esc(r.nombre) + ' (' + esc(r.problema) + ')').join('; ')}. Corrígelo en Socios o marca ese recibo como «Pagado en mano».</div>` : ''}
+  <div class="barra">
+    <button class="btn negro" data-acc="exportar" data-f="xlsx" ${malos.length || !rs.length ? 'disabled' : ''}>Exportar a Excel</button>
+    <button class="btn negro" data-acc="exportar" data-f="csv" ${malos.length || !rs.length ? 'disabled' : ''}>Exportar a CSV</button>
+    <button class="btn" data-acc="exportar" data-f="xml" ${malos.length || !rs.length || faltan.length ? 'disabled' : ''}>Generar fichero SEPA (XML)</button>
+    <button class="btn gris" data-acc="marcarCobrada">Marcar como cobrada</button>
+  </div>
+  ${faltan.length ? `<p class="nota">Para el fichero SEPA faltan en <button class="enlace" data-ir="config">Configuración</button>: ${faltan.join(', ')}.</p>` : `<p class="nota">El fichero SEPA (${esc(S.config.formato_xml)}) se sube en la banca online de la peña, en Adeudos / Recibos SEPA (Norma 19.14 XML).</p>`}
+  <div class="tabla-env"><table><thead><tr><th>Nombre</th><th>IBAN</th><th>BIC</th><th class="num">Importe</th><th>Mandato</th><th>Firma</th><th>Concepto</th><th>Comprobación</th></tr></thead><tbody>
+  ${rs.map((r) => `<tr><td>${esc(r.nombre)}</td><td class="mono">${esc(r.iban)}</td><td class="mono">${esc(r.bic)}</td><td class="num">${eur(r.importe)}</td>
+    <td class="mono">${esc(r.mandato)}</td><td>${fecha(r.firma)}</td><td class="peq">${esc(r.concepto)}</td>
+    <td>${r.problema ? `<span class="mal">${esc(r.problema)}</span>` : '<span class="ok">OK</span>'}</td></tr>`).join('') || '<tr><td colspan="8">No hay recibos pendientes.</td></tr>'}
+  </tbody></table></div>
+  <h2>Remesas exportadas</h2>
+  <div class="tabla-env"><table><thead><tr><th>Fecha</th><th>Temporada</th><th>Formato</th><th class="num">Recibos</th><th class="num">Total</th><th>Por</th></tr></thead><tbody>
+  ${S.remesas.map((r) => `<tr><td>${fechaHora(r.fecha)}</td><td>${esc(r.temporada)}</td><td>${esc(r.formato)}</td><td class="num">${r.recibos}</td><td class="num">${eur(r.total)}</td><td>${esc(r.usuario || '')}</td></tr>`).join('') || '<tr><td colspan="6">Todavía no hay ninguna.</td></tr>'}
+  </tbody></table></div>`;
+};
+ACC.exportar = async (b) => {
+  const t = activa(), rs = recibosRemesa();
+  if (!rs.length || rs.some((r) => r.problema)) return;
+  const total = rs.reduce((a, r) => a + r.importe, 0);
+  const f = b.dataset.f;
+  const firmaNum = (d) => Number(String(d).replace(/-/g, ''));
+  const cab = ['Nombre del Cliente', 'IBAN (sin espacios)', 'BIC/SWIFT', 'Importe', 'Referencia Mandato (ID Único)', 'Fecha Firma Mandato (AAAAMMDD)', 'Concepto del Recibo'];
+  const filas = rs.map((r) => [r.nombre, r.iban, r.bic, r.importe, r.mandato, firmaNum(r.firma), r.concepto]);
+  let formato;
+  if (f === 'xlsx') {
+    const X = await xlsx();
+    const ws = X.utils.aoa_to_sheet([cab, ...filas]);
+    ws['!cols'] = [{ wch: 36 }, { wch: 26 }, { wch: 13 }, { wch: 9 }, { wch: 14 }, { wch: 14 }, { wch: 44 }];
+    const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, 'Remesa');
+    X.writeFile(wb, `Remesa_${t.nombre}_${sello()}.xlsx`); formato = 'Excel';
+  } else if (f === 'csv') {
+    descargar(`Remesa_${t.nombre}_${sello()}.csv`, csv([cab, ...filas]), 'text/csv;charset=utf-8'); formato = 'CSV';
+  } else {
+    const c = S.config;
+    if (!confirm(`Generar el fichero SEPA: ${rs.length} recibos, ${eur(total)}, cobro el ${fecha(c.fecha_cobro)}.\n\n¿Continuar?`)) return;
+    const x = xmlSepa({ nombrePena: c.nombre_pena, ibanPena: c.iban_pena, bicPena: banco(limpiarIban(c.iban_pena).slice(4, 8))?.bic || '',
+      acreedor: String(c.acreedor_id).toUpperCase().replace(/\s/g, ''), fechaCobro: c.fecha_cobro, version: c.formato_xml || 'pain.008.001.08',
+      temporada: t.nombre, recibos: rs });
+    descargar(`SEPA_${t.nombre}_${sello()}.xml`, x, 'application/xml'); formato = `SEPA XML (${c.formato_xml})`;
+  }
+  await sb.from('remesas').insert({ temporada: t.nombre, formato, recibos: rs.length, total, usuario: S.yo.nombre || S.yo.email });
+  await registrar('Remesa exportada', null, formato, `${rs.length} recibos · ${eur(total)}`);
+  await cargar(); pintar(); aviso('Remesa descargada.');
+};
+
+// ======================================================================= DEVUELTOS
+VISTAS.devueltos = () => {
+  const ds = S.cuotas.filter((c) => c.estado === 'Devuelto' && c.personas > 0).map((c) => ({ ...c, s: socio(c.socio_num), t: temp(c.temporada) }))
+    .sort((a, b) => a.temporada.localeCompare(b.temporada) || a.s.nombre.localeCompare(b.s.nombre, 'es'));
+  const total = ds.reduce((a, c) => a + importe(c), 0);
+  const pena = S.config.nombre_pena || 'la peña';
+  const filas = ds.map((c) => {
+    const p = S.priv[c.s.num] || {};
+    const msg = `Hola ${nombrePila(c.s.nombre)}, el banco nos ha devuelto el recibo de la cuota de ${pena} de la temporada ${c.temporada} (${eur(importe(c))}). ` +
+      (S.config.iban_pena ? `¿Puedes hacer una transferencia a la cuenta ${ibanBonito(S.config.iban_pena)} o pagarlo en mano? Gracias.` : '¿Puedes pagarlo en mano o por transferencia? Gracias.');
+    const wa = urlWhatsapp(p.telefono, msg);
+    const mail = p.email ? `mailto:${encodeURIComponent(p.email)}?subject=${encodeURIComponent('Recibo devuelto - cuota ' + c.temporada)}&body=${encodeURIComponent(msg)}` : '';
+    const edit = S.admin && !c.t.cerrada;
+    return `<tr><td>${esc(c.temporada)}</td><td><b>${esc(c.s.nombre)}</b></td><td class="num">${eur(importe(c))}</td>
+      ${S.admin ? `<td>${wa ? `<a class="btn chico" href="${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a>` : '<span class="nota">sin teléfono</span>'}
+        ${mail ? `<a class="btn negro chico" href="${esc(mail)}">Email</a>` : ''}</td>
+      <td>${edit ? `<button class="btn gris chico" data-acc="resolverDev" data-id="${c.id}" data-e="Pagado en mano">Pagado en mano</button>
+        <button class="btn gris chico" data-acc="resolverDev" data-id="${c.id}" data-e="Pendiente">Volver a pasar</button>` : c.t.cerrada ? '<span class="nota">temporada cerrada</span>' : ''}</td>` : ''}</tr>`;
+  }).join('');
+  return `<div class="barra">${volver}<h1>Devueltos y morosos</h1></div>
+    <div class="kpis"><div class="kpi"><div class="et">Recibos devueltos</div><div class="val">${ds.length}</div></div>
+      <div class="kpi"><div class="et">Importe</div><div class="val">${eur(total)}</div></div></div>
+    ${S.admin ? '<p class="nota">«Volver a pasar» lo pone en Pendiente para que entre en la próxima remesa. Para que salga el botón de WhatsApp, añade el teléfono en la ficha del socio.</p>' : ''}
+    <div class="tabla-env"><table><thead><tr><th>Temporada</th><th>Socio</th><th class="num">Importe</th>${S.admin ? '<th>Avisar</th><th>Resolver</th>' : ''}</tr></thead>
+    <tbody>${filas || '<tr><td colspan="5">No hay recibos devueltos. 👍</td></tr>'}</tbody></table></div>`;
+};
+ACC.resolverDev = async (b) => {
+  const id = Number(b.dataset.id), c = S.cuotas.find((x) => x.id === id);
+  if (await actualizarCuota(id, { estado: b.dataset.e })) {
+    await registrar('Devuelto resuelto', socio(c.socio_num).nombre, 'Devuelto', b.dataset.e);
+    await cargar(); pintar(); aviso('Guardado.');
+  }
+};
+
+// ======================================================================= ABONOS
+VISTAS.abonos = () => {
+  const filas = S.abonos.map((a) => {
+    const s = a.socio_num ? socio(a.socio_num) : null;
+    const pin = S.pins[a.id];
+    return `<tr class="${S.admin ? 'clic' : ''}" ${S.admin ? `data-acc="editarAbono" data-id="${a.id}"` : ''}>
+      <td><b>${esc(a.titular)}</b>${a.es_pena ? ' <span class="etq e-Pendiente">de la peña</span>' : ''}</td>
+      <td class="mono">${esc(a.num_abonado || '')}</td><td>${esc(a.sector || '')}</td><td>${esc(a.envio || '')}</td>
+      <td>${s ? esc(s.nombre) : '<span class="nota">—</span>'}</td>
+      ${S.admin ? `<td class="mono">${S.verPin[a.id] ? esc(pin || '') : '••••'} <button class="enlace" data-acc="verPin" data-id="${a.id}">${S.verPin[a.id] ? 'ocultar' : 'ver'}</button></td>` : ''}
+      <td class="peq">${esc(a.nota || '')}</td></tr>`;
+  }).join('');
+  return `<div class="barra">${volver}<h1>Abonos del Valencia CF</h1>${S.admin ? '<button class="btn" data-acc="nuevoAbono">+ Añadir abono</button>' : ''}</div>
+    <p class="nota">${S.admin ? 'Pulsa en un abono para editarlo. Los PIN solo los ve el administrador.' : 'Abonos que gestiona la peña.'}</p>
+    <div class="tabla-env"><table><thead><tr><th>Titular</th><th>Nº abonado</th><th>Sector</th><th>Envío</th><th>Socio de la peña</th>${S.admin ? '<th>PIN</th>' : ''}<th>Nota</th></tr></thead>
+    <tbody>${filas}</tbody></table></div>`;
+};
+ACC.verPin = (b) => { S.verPin[b.dataset.id] = !S.verPin[b.dataset.id]; pintar(); };
+function formAbono(a = {}) {
+  return `<div class="form">
+    <div class="campo"><label>Titular</label><input id="b-tit" value="${esc(a.titular || '')}"></div>
+    <div class="campo"><label>Nº de abonado</label><input id="b-num" value="${esc(a.num_abonado || '')}"></div>
+    <div class="campo"><label>PIN</label><input id="b-pin" value="${esc(a.id ? S.pins[a.id] || '' : '')}"></div>
+    <div class="campo"><label>Propuesta de sector</label><input id="b-sec" value="${esc(a.sector || '')}"></div>
+    <div class="campo"><label>Envío</label><input id="b-env" value="${esc(a.envio || '')}"></div>
+    <div class="campo"><label>Socio de la peña</label><select id="b-soc"><option value="">—</option>
+      ${S.socios.map((s) => `<option value="${s.num}" ${a.socio_num === s.num ? 'selected' : ''}>${esc(s.nombre)}</option>`).join('')}</select></div>
+    <div class="campo"><label><input type="checkbox" id="b-pena" ${a.es_pena ? 'checked' : ''}> Abono de la peña</label></div>
+    <div class="campo ancho"><label>Nota</label><input id="b-nota" value="${esc(a.nota || '')}"></div></div>`;
+}
+ACC.nuevoAbono = () => abrirModal(`<h2>Nuevo abono</h2>${formAbono()}<div class="acciones"><button class="btn gris" data-acc="cerrar">Cancelar</button><button class="btn" data-acc="guardarAbono">Guardar</button></div>`);
+ACC.editarAbono = (el) => {
+  const a = S.abonos.find((x) => x.id === Number(el.dataset.id));
+  abrirModal(`<h2>Abono · ${esc(a.titular)}</h2>${formAbono(a)}<div class="acciones">
+    <button class="btn rojo" data-acc="borrarAbono" data-id="${a.id}">Borrar</button><span style="flex:1"></span>
+    <button class="btn gris" data-acc="cerrar">Cancelar</button><button class="btn" data-acc="guardarAbono" data-id="${a.id}">Guardar</button></div>`);
+};
+ACC.guardarAbono = async (b) => {
+  const datos = { titular: val('b-tit').toUpperCase(), num_abonado: val('b-num') || null, sector: val('b-sec') || null, envio: val('b-env') || null,
+    socio_num: val('b-soc') ? Number(val('b-soc')) : null, es_pena: $('#b-pena').checked, nota: val('b-nota') || null };
+  if (!datos.titular) return aviso('Falta el titular.', true);
+  let id = Number(b.dataset.id) || null, r;
+  if (id) r = await sb.from('abonos').update(datos).eq('id', id);
+  else { r = await sb.from('abonos').insert(datos).select('id').single(); id = r.data?.id; }
+  if (fallo(r.error)) return;
+  const r2 = await sb.from('abonos_privado').upsert({ abono_id: id, pin: val('b-pin') || null });
+  if (fallo(r2.error)) return;
+  await registrar(b.dataset.id ? 'Abono modificado' : 'Abono nuevo', datos.titular);
+  cerrarModal(); await cargar(); pintar(); aviso('Abono guardado.');
+};
+ACC.borrarAbono = async (b) => {
+  const a = S.abonos.find((x) => x.id === Number(b.dataset.id));
+  if (!confirm(`¿Borrar el abono de ${a.titular}?`)) return;
+  const { error } = await sb.from('abonos').delete().eq('id', a.id);
+  if (fallo(error)) return;
+  await registrar('Abono borrado', a.titular, a.num_abonado);
+  cerrarModal(); await cargar(); pintar();
+};
+
+// ======================================================================= RESUMEN
+VISTAS.resumen = () => {
+  const ts = S.temporadas.map((t) => ({ t, st: stats(t.nombre) }));
+  const max = Math.max(1, ...ts.map((x) => x.st.total));
+  const activos = S.socios.filter((s) => s.activo);
+  return `<div class="barra">${volver}<h1>Resumen por temporada</h1></div>
+  <div class="tabla-env"><table><thead><tr><th>Temporada</th><th class="num">Socios</th><th class="num">Personas</th><th class="num">Total</th><th class="num">Cobrado</th><th class="num">Devuelto</th><th class="num">Pendiente</th><th class="num">Sin marcar</th><th>Estado</th></tr></thead><tbody>
+  ${ts.map(({ t, st }) => `<tr class="clic" data-acc="abrirTemp" data-t="${esc(t.nombre)}"><td><b>${esc(t.nombre)}</b></td><td class="num">${st.socios}</td><td class="num">${st.personas}</td>
+    <td class="num">${eur(st.total)}</td><td class="num">${eur(st.cobrado)}</td><td class="num">${eur(st.devuelto)}</td><td class="num">${eur(st.pendiente)}</td><td class="num">${eur(st.sinMarcar)}</td>
+    <td>${t.activa ? '<span class="etq e-Cobrado">activa</span> ' : ''}${t.cerrada ? '<span class="etq e-No">cerrada</span>' : ''}</td></tr>`).join('')}
+  </tbody></table></div>
+  <p class="nota">«Cobrado» incluye lo pagado en mano. «Sin marcar»: temporadas del Excel antiguo en las que no estaba marcado el pago.</p>
+  <div class="tarjeta"><h2 style="margin-top:0">Cuotas por temporada</h2>
+    <div class="grafico">${ts.map(({ t, st }) => `<div class="grupo"><div class="barras">
+      <div class="barra-g" style="height:${(st.total / max) * 180}px;background:#0d0d0d" title="Total ${eur(st.total)}"></div>
+      <div class="barra-g" style="height:${(st.cobrado / max) * 180}px;background:#ee7f00" title="Cobrado ${eur(st.cobrado)}"></div></div>
+      <div class="peq">${esc(t.nombre)}</div></div>`).join('')}</div>
+    <div class="leyenda"><span style="--c:#0d0d0d">Total</span><span style="--c:#ee7f00">Cobrado</span></div></div>
+  <div class="kpis">
+    <div class="kpi"><div class="et">Socios activos</div><div class="val">${activos.length}</div></div>
+    <div class="kpi"><div class="et">De baja</div><div class="val">${S.socios.length - activos.length}</div></div>
+    <div class="kpi"><div class="et">IBAN erróneos</div><div class="val">${activos.filter((s) => !s.iban_ok).length}</div></div>
+    <div class="kpi"><div class="et">Abonos</div><div class="val">${S.abonos.length}</div></div>
+  </div>`;
+};
+ACC.abrirTemp = (el) => { S.temporadaVista = el.dataset.t; ir('temporada'); };
+
+// ======================================================================= INFORMES
+VISTAS.informes = () => {
+  const ts = S.temporadas;
+  return `<div class="barra">${volver}<h1>Justificantes y listados</h1></div>
+  <div class="tarjeta"><h2 style="margin-top:0">Justificante de pago</h2><div class="form">
+    <div class="campo"><label>Socio</label><select id="j-socio">${S.socios.map((s) => `<option value="${s.num}">${esc(s.nombre)}</option>`).join('')}</select></div>
+    <div class="campo"><label>Temporada</label><select id="j-temp">${ts.map((t) => `<option ${t.activa ? 'selected' : ''}>${esc(t.nombre)}</option>`).join('')}</select></div></div>
+    <div class="acciones"><button class="btn" data-acc="justificante">Ver e imprimir / guardar PDF</button></div></div>
+  <div class="tarjeta"><h2 style="margin-top:0">Listado de socios de una temporada</h2><div class="form">
+    <div class="campo"><label>Temporada</label><select id="l-temp">${ts.map((t) => `<option ${t.activa ? 'selected' : ''}>${esc(t.nombre)}</option>`).join('')}</select></div></div>
+    <div class="acciones"><button class="btn" data-acc="listado">Imprimir / guardar PDF</button></div></div>
+  <div class="tarjeta"><h2 style="margin-top:0">Informe de cierre de temporada</h2><div class="form">
+    <div class="campo"><label>Temporada</label><select id="c-temp">${ts.map((t) => `<option ${t.activa ? 'selected' : ''}>${esc(t.nombre)}</option>`).join('')}</select></div></div>
+    <div class="acciones"><button class="btn" data-acc="informeCierre">Imprimir / guardar PDF</button></div></div>
+  <p class="nota">Al imprimir, elige «Guardar como PDF» como impresora para obtener el archivo.</p>`;
+};
+ACC.justificante = () => {
+  const s = socio(Number(val('j-socio'))), tn = val('j-temp');
+  const c = S.cuotas.find((x) => x.socio_num === s.num && x.temporada === tn);
+  if (!c || !c.personas) return aviso(`${s.nombre} no tiene cuota en ${tn}.`, true);
+  if (!['Cobrado', 'Pagado en mano'].includes(c.estado) && !confirm(`En ${tn} la cuota figura como «${c.estado}», no como pagada. ¿Generar igualmente?`)) return;
+  const pena = S.config.nombre_pena || 'La peña';
+  const d = new Date(), mes = d.toLocaleDateString('es-ES', { month: 'long' });
+  imprimir(`<div class="doc"><h1>JUSTIFICANTE DE PAGO DE CUOTA</h1><div class="sub">${esc(S.config.nombre_pena || 'Peña Valencianista')}</div>
+    <p>${esc(pena)} certifica que D./Dña. <b>${esc(s.nombre)}</b> (socio nº ${s.num}) ha abonado la cuota de socio correspondiente a la temporada
+    <b>${esc(tn)}</b>, por un importe de <b>${eur(importe(c))}</b>, ${c.estado === 'Pagado en mano' ? 'en efectivo' : 'mediante recibo domiciliado'}.</p>
+    <p class="firma">En ${esc(S.config.localidad || '__________')}, a ${d.getDate()} de ${mes} de ${d.getFullYear()}.<br><br><br>El tesorero${S.config.tesorero ? ': ' + esc(S.config.tesorero) : ''}</p></div>`);
+};
+ACC.listado = () => {
+  const tn = val('l-temp');
+  const cs = cuotasDe(tn).map((c) => ({ ...c, s: socio(c.socio_num) })).sort((a, b) => a.s.nombre.localeCompare(b.s.nombre, 'es'));
+  imprimir(`<div class="doc"><h1>LISTADO DE SOCIOS · ${esc(tn)}</h1><div class="sub">${esc(S.config.nombre_pena || 'Peña Valencianista')} · ${new Date().toLocaleDateString('es-ES')}</div>
+    <table><thead><tr><th>#</th><th>Nº</th><th>Socio</th><th>Personas</th><th>Estado</th><th style="width:30%">Firma / observaciones</th></tr></thead><tbody>
+    ${cs.map((c, i) => `<tr><td>${i + 1}</td><td>${c.s.num}</td><td>${esc(c.s.nombre)}</td><td>${c.personas}</td><td>${esc(c.estado)}</td><td></td></tr>`).join('')}</tbody></table></div>`);
+};
+ACC.informeCierre = () => imprimir(informeCierre(val('c-temp')));
+
+// ======================================================================= HISTORIAL
+VISTAS.historial = () => `<div class="barra">${volver}<h1>Historial</h1></div>
+  <div class="tabla-env"><table><thead><tr><th>Fecha</th><th>Usuario</th><th>Tipo</th><th>Socio</th><th>Antes</th><th>Después</th></tr></thead><tbody>
+  ${S.historial.map((h) => `<tr><td>${fechaHora(h.fecha)}</td><td>${esc(h.usuario || '')}</td><td>${esc(h.tipo)}</td><td>${esc(h.socio || '')}</td><td>${esc(h.antes || '')}</td><td>${esc(h.despues || '')}</td></tr>`).join('')}
+  </tbody></table></div>`;
+
+// ======================================================================= CONFIGURACIÓN
+VISTAS.config = () => {
+  const c = S.config;
+  return `<div class="barra">${volver}<h1>Configuración</h1></div>
+  <div class="tarjeta"><h2 style="margin-top:0">Datos de la peña</h2><div class="form">
+    <div class="campo"><label>Nombre de la peña</label><input id="c-nombre" value="${esc(c.nombre_pena || '')}"></div>
+    <div class="campo"><label>CIF</label><input id="c-cif" value="${esc(c.cif || '')}"></div>
+    <div class="campo"><label>IBAN de la cuenta de la peña</label><input id="c-iban" class="mono" value="${esc(ibanBonito(c.iban_pena || ''))}" data-tecleo="ibanForm" data-num="pena">
+      <div class="ayuda" id="iban-check"></div><div class="ayuda">La cuenta donde se cobran los recibos.</div></div>
+    <div class="campo"><label>Identificador de acreedor SEPA</label><input id="c-acr" class="mono" value="${esc(c.acreedor_id || '')}">
+      <div class="ayuda">Te lo da el banco. <button class="enlace" data-acc="calcAcreedor">Calcular desde el CIF</button></div></div>
+    <div class="campo"><label>Fecha de cobro de la próxima remesa</label><input id="c-fecha" type="date" value="${esc(c.fecha_cobro || '')}"></div>
+    <div class="campo"><label>Formato del fichero XML</label><select id="c-fmt">${['pain.008.001.08', 'pain.008.001.02'].map((f) => `<option ${c.formato_xml === f ? 'selected' : ''}>${f}</option>`).join('')}</select>
+      <div class="ayuda">Si el banco rechaza el .08, prueba con el .02.</div></div>
+    <div class="campo"><label>Nombre del tesorero (justificantes)</label><input id="c-tes" value="${esc(c.tesorero || '')}"></div>
+    <div class="campo"><label>Localidad (justificantes)</label><input id="c-loc" value="${esc(c.localidad || '')}"></div>
+  </div><div class="acciones"><button class="btn" data-acc="guardarConfig">Guardar datos</button></div></div>
+
+  <div class="tarjeta"><h2 style="margin-top:0">Escudo de la peña</h2>
+    <p class="nota">Sube una imagen (PNG o JPG) con el escudo o logo de la peña. Aparecerá arriba a la izquierda.</p>
+    <input type="file" id="c-escudo" accept="image/png,image/jpeg,image/webp,image/svg+xml">
+    <div class="acciones"><button class="btn" data-acc="subirEscudo">Subir escudo</button>${c.escudo_url ? '<button class="btn gris" data-acc="quitarEscudo">Quitar</button>' : ''}</div></div>
+
+  <div class="tarjeta"><h2 style="margin-top:0">Temporadas</h2>
+    <div class="tabla-env"><table><thead><tr><th>Temporada</th><th>Precio</th><th>Concepto del recibo</th><th></th></tr></thead><tbody>
+    ${S.temporadas.map((t) => `<tr><td><b>${esc(t.nombre)}</b> ${t.activa ? '<span class="etq e-Cobrado">activa</span>' : ''} ${t.cerrada ? '<span class="etq e-No">cerrada</span>' : ''}</td>
+      <td><input class="celda" style="width:80px" type="number" step="0.01" value="${Number(t.precio)}" data-cambio="tempPrecio" data-t="${esc(t.nombre)}" ${t.cerrada ? 'disabled' : ''}></td>
+      <td><input class="celda" style="width:100%" value="${esc(t.concepto || '')}" data-cambio="tempConcepto" data-t="${esc(t.nombre)}"></td>
+      <td>${t.activa ? '' : `<button class="btn gris chico" data-acc="activarTemp" data-t="${esc(t.nombre)}">Hacer activa</button>`}</td></tr>`).join('')}
+    </tbody></table></div></div>
+
+  <div class="tarjeta"><h2 style="margin-top:0">Bancos (código de entidad → BIC)</h2>
+    <p class="nota">El BIC de cada socio sale de esta tabla con las cifras 5 a 8 de su IBAN.</p>
+    <div class="tabla-env"><table><thead><tr><th>Código</th><th>Banco</th><th>BIC</th><th>Nota</th><th></th></tr></thead><tbody>
+    ${S.bancos.sort((a, b) => a.codigo.localeCompare(b.codigo)).map((b) => `<tr><td class="mono">${esc(b.codigo)}</td>
+      <td><input class="celda" value="${esc(b.banco)}" data-cambio="banco" data-c="${esc(b.codigo)}" data-k="banco"></td>
+      <td><input class="celda mono" value="${esc(b.bic || '')}" data-cambio="banco" data-c="${esc(b.codigo)}" data-k="bic"></td>
+      <td><input class="celda" style="width:100%" value="${esc(b.nota || '')}" data-cambio="banco" data-c="${esc(b.codigo)}" data-k="nota"></td>
+      <td><button class="btn gris chico" data-acc="borrarBanco" data-c="${esc(b.codigo)}">✕</button></td></tr>`).join('')}
+    <tr><td><input class="celda mono" id="nb-cod" placeholder="0000" style="width:70px" maxlength="4"></td><td><input class="celda" id="nb-ban" placeholder="Banco"></td>
+      <td><input class="celda mono" id="nb-bic" placeholder="BIC"></td><td></td><td><button class="btn chico" data-acc="nuevoBanco">Añadir</button></td></tr>
+    </tbody></table></div></div>`;
+};
+ACC.calcAcreedor = () => {
+  const id = idAcreedor(val('c-cif'));
+  if (!id) return aviso('Escribe primero el CIF.', true);
+  $('#c-acr').value = id;
+  aviso('Calculado con sufijo 000. Compruébalo con el banco y pulsa Guardar.');
+};
+ACC.guardarConfig = async () => {
+  const iban = limpiarIban(val('c-iban'));
+  if (iban && !ibanValido(iban)) return aviso('El IBAN de la peña no es correcto.', true);
+  const datos = { nombre_pena: val('c-nombre') || null, cif: val('c-cif').toUpperCase() || null, iban_pena: iban || null,
+    acreedor_id: val('c-acr').toUpperCase().replace(/\s/g, '') || null, fecha_cobro: val('c-fecha') || null, formato_xml: val('c-fmt'),
+    tesorero: val('c-tes') || null, localidad: val('c-loc') || null };
+  const { error } = await sb.from('config').update(datos).eq('id', 1);
+  if (fallo(error)) return;
+  await registrar('Configuración', null, null, 'Datos de la peña actualizados');
+  await cargar(); pintar(); aviso('Datos guardados.');
+};
+ACC.subirEscudo = async () => {
+  const f = $('#c-escudo').files[0];
+  if (!f) return aviso('Elige primero una imagen.', true);
+  if (f.size > 3 * 1024 * 1024) return aviso('La imagen pesa más de 3 MB.', true);
+  const { error } = await sb.storage.from('publico').upload('escudo', f, { upsert: true, contentType: f.type });
+  if (fallo(error)) return;
+  const url = sb.storage.from('publico').getPublicUrl('escudo').data.publicUrl + '?v=' + Date.now();
+  const r = await sb.from('config').update({ escudo_url: url }).eq('id', 1);
+  if (fallo(r.error)) return;
+  await cargar(); pintar(); aviso('Escudo actualizado.');
+};
+ACC.quitarEscudo = async () => {
+  await sb.storage.from('publico').remove(['escudo']);
+  await sb.from('config').update({ escudo_url: null }).eq('id', 1);
+  await cargar(); pintar();
+};
+CAMBIO.tempPrecio = async (el) => {
+  const { error } = await sb.from('temporadas').update({ precio: Number(el.value) }).eq('nombre', el.dataset.t);
+  if (!fallo(error)) { await registrar('Precio de temporada', null, el.dataset.t, el.value + ' €'); await cargar(); aviso('Precio guardado.'); }
+};
+CAMBIO.tempConcepto = async (el) => {
+  const { error } = await sb.from('temporadas').update({ concepto: el.value.trim() }).eq('nombre', el.dataset.t);
+  if (!fallo(error)) { await cargar(); aviso('Concepto guardado.'); }
+};
+ACC.activarTemp = async (el) => {
+  if (!confirm(`¿Hacer activa la temporada ${el.dataset.t}? La remesa y la portada pasarán a usarla.`)) return;
+  let r = await sb.from('temporadas').update({ activa: false }).eq('activa', true);
+  if (fallo(r.error)) return;
+  r = await sb.from('temporadas').update({ activa: true }).eq('nombre', el.dataset.t);
+  if (fallo(r.error)) return;
+  await registrar('Temporada activa', null, null, el.dataset.t);
+  await cargar(); pintar();
+};
+CAMBIO.banco = async (el) => {
+  const { error } = await sb.from('bancos').update({ [el.dataset.k]: el.value.trim().toUpperCase() === '' ? null : (el.dataset.k === 'bic' ? el.value.trim().toUpperCase() : el.value.trim()) }).eq('codigo', el.dataset.c);
+  if (!fallo(error)) { await cargar(); aviso('Guardado.'); }
+};
+ACC.nuevoBanco = async () => {
+  const codigo = val('nb-cod');
+  if (!/^\d{4}$/.test(codigo)) return aviso('El código son 4 cifras.', true);
+  const { error } = await sb.from('bancos').insert({ codigo, banco: val('nb-ban') || codigo, bic: val('nb-bic').toUpperCase() || null });
+  if (fallo(error)) return;
+  await cargar(); pintar(); aviso('Banco añadido.');
+};
+ACC.borrarBanco = async (el) => {
+  if (!confirm(`¿Borrar el banco ${el.dataset.c}?`)) return;
+  const { error } = await sb.from('bancos').delete().eq('codigo', el.dataset.c);
+  if (!fallo(error)) { await cargar(); pintar(); }
+};
+
+// ======================================================================= USUARIOS
+VISTAS.usuarios = () => `<div class="barra">${volver}<h1>Usuarios</h1><button class="btn" data-acc="nuevoUsuario">+ Nuevo usuario</button></div>
+  ${S.solicitudes.length ? `<h2>Solicitudes de acceso</h2><div class="tabla-env" style="margin-bottom:18px"><table><thead><tr><th>Fecha</th><th>Nombre</th><th>Correo</th><th>Mensaje</th><th></th></tr></thead><tbody>
+    ${S.solicitudes.map((q) => `<tr><td>${fechaHora(q.fecha)}</td><td><b>${esc(q.nombre)}</b></td><td>${esc(q.email)}</td><td class="peq">${esc(q.mensaje || '')}</td>
+      <td><button class="btn chico" data-acc="nuevoUsuario" data-sol="${q.id}">Dar acceso</button> <button class="btn gris chico" data-acc="descartarSolicitud" data-sol="${q.id}">Descartar</button></td></tr>`).join('')}
+    </tbody></table></div><h2>Con acceso</h2>` : ''}
+  <p class="nota">Los usuarios de consulta ven socios, temporadas, devueltos, abonos y resúmenes, pero no pueden cambiar nada ni ver IBAN completos, teléfonos ni PIN. Solo tú eres administrador.</p>
+  <div class="tabla-env"><table><thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Desde</th><th></th></tr></thead><tbody>
+  ${S.perfiles.map((p) => `<tr><td>${esc(p.nombre || '')}</td><td>${esc(p.email)}</td><td>${p.rol === 'admin' ? '<b>Administrador</b>' : 'Consulta'}</td><td>${fecha(p.creado)}</td>
+    <td>${p.user_id === S.yo.user_id ? '<span class="nota">tú</span>' : `<button class="btn gris chico" data-acc="passUsuario" data-id="${p.user_id}">Cambiar contraseña</button>
+      <button class="btn rojo chico" data-acc="borrarUsuario" data-id="${p.user_id}">Quitar acceso</button>`}</td></tr>`).join('')}
+  </tbody></table></div>`;
+ACC.nuevoUsuario = (b) => { const sol = S.solicitudes.find((q) => String(q.id) === b?.dataset?.sol) || {}; abrirModal(`<h2>Nuevo usuario (solo consulta)</h2><div class="form">
+  <div class="campo"><label>Nombre</label><input id="u-nombre" value="${esc(sol.nombre || '')}"></div>
+  <div class="campo"><label>Correo</label><input id="u-email" type="email" value="${esc(sol.email || '')}"></div>
+  <div class="campo"><label>Contraseña provisional (mínimo 8)</label><input id="u-pass" value="${Math.random().toString(36).slice(2, 7)}-${Math.random().toString(36).slice(2, 7)}"></div></div>
+  <p class="nota">Pásale la dirección de la web, su correo y esta contraseña. Podrá cambiarla en «Mi cuenta».</p>
+  <div class="acciones"><button class="btn gris" data-acc="cerrar">Cancelar</button><button class="btn" data-acc="crearUsuario" data-sol="${sol.id || ''}">Crear usuario</button></div>`); };
+ACC.crearUsuario = async (b) => {
+  b.disabled = true;
+  const r = await sb.functions.invoke('usuarios', { body: { accion: 'crear', email: val('u-email'), password: val('u-pass'), nombre: val('u-nombre') } });
+  const err = await errorDe(r);
+  if (err) { b.disabled = false; return aviso(err, true); }
+  if (b.dataset.sol) await sb.from('solicitudes').update({ estado: 'aceptada' }).eq('id', Number(b.dataset.sol));
+  await registrar('Acceso concedido', val('u-nombre') || val('u-email'));
+  const datos = `Web: ${location.origin}\nUsuario: ${val('u-email')}\nContraseña: ${val('u-pass')}`;
+  cerrarModal(); await cargar(); pintar();
+  abrirModal(`<h2>Usuario creado</h2><p>Envíale estos datos:</p><textarea rows="4" style="width:100%" readonly>${esc(datos)}</textarea>
+    <div class="acciones"><button class="btn" data-acc="cerrar">Hecho</button></div>`);
+};
+ACC.descartarSolicitud = async (b) => {
+  const { error } = await sb.from('solicitudes').update({ estado: 'descartada' }).eq('id', Number(b.dataset.sol));
+  if (fallo(error)) return;
+  await cargar(); pintar();
+};
+ACC.passUsuario = (el) => {
+  const p = S.perfiles.find((x) => x.user_id === el.dataset.id);
+  abrirModal(`<h2>Contraseña de ${esc(p.nombre || p.email)}</h2><div class="campo"><label>Nueva contraseña (mínimo 8)</label><input id="u-pass"></div>
+    <div class="acciones"><button class="btn gris" data-acc="cerrar">Cancelar</button><button class="btn" data-acc="guardarPassUsuario" data-id="${p.user_id}">Guardar</button></div>`);
+};
+ACC.guardarPassUsuario = async (b) => {
+  const r = await sb.functions.invoke('usuarios', { body: { accion: 'password', user_id: b.dataset.id, password: val('u-pass') } });
+  const err = await errorDe(r);
+  if (err) return aviso(err, true);
+  cerrarModal(); aviso('Contraseña cambiada.');
+};
+ACC.borrarUsuario = async (el) => {
+  const p = S.perfiles.find((x) => x.user_id === el.dataset.id);
+  if (!confirm(`¿Quitar el acceso a ${p.nombre || p.email}?`)) return;
+  const r = await sb.functions.invoke('usuarios', { body: { accion: 'borrar', user_id: p.user_id } });
+  const err = await errorDe(r);
+  if (err) return aviso(err, true);
+  await cargar(); pintar(); aviso('Acceso quitado.');
+};
+
+// ======================================================================= COPIA EN EXCEL
+ACC.copiaExcel = async () => {
+  const X = await xlsx();
+  const wb = X.utils.book_new();
+  const hoja = (nombre, filas) => X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(filas), nombre);
+  hoja('Socios', [['Nº', 'Nombre', 'IBAN', 'Teléfono', 'Email', 'Ref. mandato', 'Fecha firma', 'Alta', 'Activo', 'Baja', 'Observaciones'],
+    ...S.socios.map((s) => { const p = S.priv[s.num] || {}; return [s.num, s.nombre, p.iban || '', p.telefono || '', p.email || '', s.mandato_ref || '', s.mandato_fecha || '', s.alta_temporada || '', s.activo ? 'Sí' : 'No', s.baja_temporada || '', s.observaciones || '']; })]);
+  for (const t of S.temporadas) {
+    hoja(t.nombre, [['Nº', 'Socio', 'Personas', 'Importe', 'Estado', 'Observaciones'],
+      ...cuotasDe(t.nombre).map((c) => { const s = socio(c.socio_num); return [s.num, s.nombre, c.personas, importe(c), c.estado, c.observaciones || '']; })
+        .sort((a, b) => a[1].localeCompare(b[1], 'es'))]);
+  }
+  hoja('Abonos', [['Titular', 'Nº abonado', 'PIN', 'Sector', 'Envío', 'Socio', 'De la peña', 'Nota'],
+    ...S.abonos.map((a) => [a.titular, a.num_abonado || '', S.pins[a.id] || '', a.sector || '', a.envio || '', a.socio_num ? socio(a.socio_num)?.nombre : '', a.es_pena ? 'Sí' : '', a.nota || ''])]);
+  hoja('Bancos', [['Código', 'Banco', 'BIC', 'Nota'], ...S.bancos.map((b) => [b.codigo, b.banco, b.bic || '', b.nota || ''])]);
+  hoja('Historial', [['Fecha', 'Usuario', 'Tipo', 'Socio', 'Antes', 'Después'], ...S.historial.map((h) => [fechaHora(h.fecha), h.usuario || '', h.tipo, h.socio || '', h.antes || '', h.despues || ''])]);
+  X.writeFile(wb, `Copia_tesoreria_${sello()}.xlsx`);
+  aviso('Copia descargada. Contiene IBAN y PIN: guárdala en un sitio seguro.');
+};
+
+arrancar();

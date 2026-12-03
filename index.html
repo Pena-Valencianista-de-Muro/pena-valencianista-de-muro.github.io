@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Tesorería · Peña Valencianista</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23000'/%3E%3Ctext x='16' y='22' font-family='Arial' font-weight='bold' font-size='15' fill='%23EE7F00' text-anchor='middle'%3EPV%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+  <header id="cabecera" class="cabecera oculto">
+    <div class="cab-izq">
+      <div id="escudo" class="escudo" title="Escudo de la peña"></div>
+      <div>
+        <div id="titulo" class="titulo">Peña Valencianista</div>
+        <div class="subtitulo">Tesorería</div>
+      </div>
+    </div>
+    <div class="cab-der">
+      <span id="quien" class="quien"></span>
+      <button id="btn-cuenta" class="btn-cab">Mi cuenta</button>
+      <button id="btn-salir" class="btn-cab">Salir</button>
+    </div>
+  </header>
+  <div class="franja"></div>
+  <main id="app"><div class="cargando">Cargando…</div></main>
+  <div id="modal" class="modal oculto" role="dialog" aria-modal="true"><div class="modal-caja" id="modal-caja"></div></div>
+  <div id="aviso" class="aviso oculto"></div>
+  <div id="imprimir" class="imprimir"></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
