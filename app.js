@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import {
   ESTADOS, esc, limpiarIban, ibanValido, ibanBonito, mascara, idAcreedor, eur, fecha, fechaHora, hoyIso, sello,
   xmlSepa, csv, urlWhatsapp, siguienteTemporada, nombrePila,
-} from './util.js?v=4';
+} from './util.js?v=5';
 
 const SUPABASE_URL = 'https://ejxdgyrffengmkmpuvjh.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVqeGRneXJmZmVuZ21rbXB1dmpoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyODA0NjEsImV4cCI6MjExMTg1NjQ2MX0.m6wO0dhs46PGZoP1Ho21FmxE-enRTH2XTrC2AMUcwIQ';
@@ -14,7 +14,7 @@ const S = {
   session: null, yo: null, admin: false,
   socios: [], priv: {}, temporadas: [], cuotas: [], bancos: [], config: {}, abonos: [], pins: {}, perfiles: [],
   historial: [], remesas: [], solicitudes: [],
-  temporadaVista: null, filtroSocios: 'activos', busca: '', verPin: {}, filtroEstado: 'Todos', buscaTemp: '', futbol: null, pestPartidos: 'calendario',
+  temporadaVista: null, filtroSocios: 'activos', busca: '', verPin: {}, filtroEstado: 'Todos', buscaTemp: '', futbol: null, pestPartidos: 'calendario', partidosPena: [], asignaciones: [], partidoSel: null, tempPases: null, verRanking: false,
 };
 
 // ======================================================================= utilidades de interfaz
@@ -111,7 +111,13 @@ async function cargar() {
     for (const p of r[10].data) S.pins[p.abono_id] = p.pin;
     S.solicitudes = r[11].data || [];
   }
+  await cargarPases();
   pintarCabecera();
+}
+async function cargarPases() {
+  const [pp, aa] = await Promise.all([sb.from('partidos_pena').select('*').order('fecha').range(0, 9999), sb.from('asignaciones').select('*').range(0, 99999)]);
+  if (pp.error || aa.error) { S.partidosPena = []; S.asignaciones = []; return; }
+  S.partidosPena = pp.data; S.asignaciones = aa.data;
 }
 const activa = () => S.temporadas.find((t) => t.activa) || S.temporadas[S.temporadas.length - 1];
 const temp = (n) => S.temporadas.find((t) => t.nombre === n);
@@ -163,6 +169,7 @@ const ICONOS = {
   informes: '<path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4M10 12h6M10 16h6"/>',
   historial: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
   config: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  pases: '<path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z" transform="translate(0 1)"/><path d="m9.5 12.5 1.8 1.8 3.4-3.6"/>',
   usuarios: '<rect x="4" y="10.5" width="16" height="10.5" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/>',
   alta: '<circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c.8-3.6 3.4-5.5 6.5-5.5 1.4 0 2.6.4 3.6 1M18 14v6M15 17h6"/>',
   descarga: '<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>',
@@ -182,6 +189,7 @@ function pintarMenu(v) {
     ${S.admin ? item('remesa', 'Remesa') : ''}
     ${item('abonos', 'Abonos')}
     <div class="m-grupo">Valencia CF</div>
+    ${item('pases', 'Pases', pasesPendientes())}
     ${item('partidos', 'Partidos')}
     <div class="m-grupo">Informes</div>
     ${item('resumen', 'Resumen')}
@@ -406,8 +414,9 @@ async function cargarFutbol(forzar = false) {
   const r = await sb.functions.invoke('futbol', { body: { forzar } });
   if (r.error) { S.futbol = { error: (await errorDe(r)) || 'error' }; }
   else S.futbol = r.data;
+  if (S.admin && !S.futbol.error) await importarPartidosCasa();
   const v = location.hash.slice(1) || 'inicio';
-  if (v === 'inicio' || v === 'partidos') pintar();
+  if (['inicio', 'partidos', 'pases'].includes(v)) pintar();
 }
 
 // ======================================================================= INICIO
@@ -426,7 +435,9 @@ function cuentaAtras(fecha) {
   const d = Math.floor(ms / 86400000), h = Math.floor((ms % 86400000) / 3600000);
   return d > 0 ? `faltan ${d} día${d > 1 ? 's' : ''} y ${h} h` : h > 0 ? `faltan ${h} h` : 'empieza en menos de una hora';
 }
-const fechaPartido = (f) => new Date(f).toLocaleString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const sinHora = (f) => /T00:00:00/.test(f);
+const fechaPartido = (f) => sinHora(f) ? new Date(f).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' }) + ' · hora por confirmar'
+  : new Date(f).toLocaleString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 function tarjetaPartido() {
   const F = S.futbol;
   if (!F) return `<div class="tarjeta"><h2>Próximo partido</h2><p class="nota">Cargando partidos…</p></div>`;
@@ -445,6 +456,7 @@ function tarjetaPartido() {
       <div class="centro"><div class="nota">${esc(prox.competicion || '')}${prox.jornada ? ' · J' + prox.jornada : ''}</div>
         <div class="cuando">${esc(fechaPartido(prox.fecha))}</div><div class="cuenta">${cuentaAtras(prox.fecha)}</div></div>
       <div class="eq">${imgEq(prox.visitante)}${esc(prox.visitante?.nombre || '')}</div></div>` : '<p class="nota">No hay partidos programados.</p>'}
+    ${lineaPasesProx(prox)}
     ${ult ? `<div class="barra" style="margin:14px 0 0;border-top:1px solid var(--borde);padding-top:12px">
       <span class="nota" style="flex:1">Último: <b>${esc(ult.local?.nombre)} ${ult.gl}-${ult.gv} ${esc(ult.visitante?.nombre)}</b></span>
       <span class="nota">Racha</span> ${racha}</div>` : ''}
@@ -506,6 +518,254 @@ VISTAS.inicio = () => {
   </div>`;
 };
 
+// ======================================================================= PASES
+const NUM_PASES = 13;
+const esVenta = (rival) => /bar[çc]a|barcelona|real madrid/i.test(rival || '');
+function temporadaDe(f) { const d = new Date(f); const y = d.getFullYear(); return d.getMonth() >= 6 ? `${y}-${y + 1}` : `${y - 1}-${y}`; }
+const partidoPena = (id) => S.partidosPena.find((p) => p.id === id);
+const asigDe = (pid) => S.asignaciones.filter((a) => a.partido_id === pid);
+const abonosReparto = () => S.abonos.filter((a) => a.en_reparto);
+function pasesDeSocio(num, temporada) {
+  const ids = new Set(S.partidosPena.filter((p) => p.temporada === temporada && p.tipo === 'reparto').map((p) => p.id));
+  return S.asignaciones.filter((a) => a.socio_num === num && a.estado !== 'no_va' && ids.has(a.partido_id));
+}
+function proximoPartidoPena() {
+  const ahora = Date.now() - 3 * 3600000;
+  return S.partidosPena.find((p) => new Date(p.fecha) >= ahora && p.tipo !== 'sin_pases');
+}
+function pasesPendientes() {
+  const p = proximoPartidoPena();
+  if (!p || p.tipo !== 'reparto') return 0;
+  const n = asigDe(p.id).filter((a) => a.socio_num && a.estado !== 'no_va').length;
+  return Math.max(0, Math.min(NUM_PASES, abonosReparto().length) - n);
+}
+function lineaPasesProx(prox) {
+  if (!prox) return '';
+  const p = S.partidosPena.find((x) => x.fd_id === prox.id);
+  if (!p) return '';
+  if (p.tipo === 'venta') return `<div class="nota" style="margin-top:10px">🎟 Partido de <b>venta</b>: no hay reparto. <button class="enlace" data-acc="abrirPartido" data-id="${p.id}">Ver ventas</button></div>`;
+  if (p.tipo !== 'reparto') return '';
+  const n = asigDe(p.id).filter((a) => a.socio_num && a.estado !== 'no_va').length, tot = Math.min(NUM_PASES, abonosReparto().length);
+  return `<div class="nota" style="margin-top:10px">🎟 Pases: <b>${n} de ${tot}</b> asignados. <button class="enlace" data-acc="abrirPartido" data-id="${p.id}">${n < tot ? 'Repartir' : 'Ver reparto'}</button></div>`;
+}
+async function importarPartidosCasa() {
+  const casa = (S.futbol.partidos || []).filter((m) => esVcf(m.local));
+  const existentes = new Map(S.partidosPena.filter((p) => p.fd_id).map((p) => [p.fd_id, p]));
+  const nuevos = [], cambios = [];
+  for (const m of casa) {
+    const rival = m.visitante?.nombre || '¿?';
+    const e = existentes.get(m.id);
+    if (!e) nuevos.push({ fd_id: m.id, fecha: m.fecha, rival, competicion: m.competicion || null, temporada: temporadaDe(m.fecha), tipo: esVenta(rival) ? 'venta' : 'reparto' });
+    else if (e.fecha !== m.fecha && new Date(e.fecha).getTime() !== new Date(m.fecha).getTime()) cambios.push({ id: e.id, fecha: m.fecha });
+  }
+  if (nuevos.length) await sb.from('partidos_pena').insert(nuevos);
+  for (const c of cambios) await sb.from('partidos_pena').update({ fecha: c.fecha }).eq('id', c.id);
+  if (nuevos.length || cambios.length) await cargarPases();
+}
+function temporadasPases() {
+  const ts = [...new Set(S.partidosPena.map((p) => p.temporada).filter(Boolean))].sort();
+  return ts.length ? ts : [temporadaDe(new Date().toISOString())];
+}
+const ETQ_TIPO = { reparto: '<span class="etq e-Cobrado">Reparto</span>', venta: '<span class="etq e-Devuelto">Venta</span>', sin_pases: '<span class="etq e-Baja">Sin pases</span>' };
+
+VISTAS.pases = () => {
+  if (S.partidoSel && partidoPena(S.partidoSel)) return vistaPartidoPena(partidoPena(S.partidoSel));
+  const ts = temporadasPases();
+  const tSel = S.tempPases && ts.includes(S.tempPases) ? S.tempPases : (ts.includes(temporadaDe(new Date().toISOString())) ? temporadaDe(new Date().toISOString()) : ts[ts.length - 1]);
+  const ps = S.partidosPena.filter((p) => p.temporada === tSel);
+  const prox = proximoPartidoPena();
+  const tot = Math.min(NUM_PASES, abonosReparto().length);
+  const filas = ps.map((p) => {
+    const as = asigDe(p.id);
+    const n = p.tipo === 'venta' ? as.filter((a) => a.comprador || a.precio).length : as.filter((a) => a.socio_num && a.estado !== 'no_va').length;
+    const pasado = new Date(p.fecha) < Date.now() - 3 * 3600000;
+    const estadoTxt = p.tipo === 'reparto' ? `${n} / ${tot}` : p.tipo === 'venta' ? `${n} vendido(s) · ${eur(as.reduce((x, a) => x + Number(a.precio || 0), 0))}` : '—';
+    return `<tr class="clic ${p === prox ? 'vcf' : ''}" data-acc="abrirPartido" data-id="${p.id}" style="${pasado ? 'opacity:.6' : ''}">
+      <td>${esc(fechaPartido(p.fecha))}</td><td><b>Valencia - ${esc(p.rival)}</b> <span class="nota">${esc(p.competicion || '')}</span></td>
+      <td>${ETQ_TIPO[p.tipo]}</td><td class="num">${estadoTxt}${p.tipo === 'reparto' && !pasado && n < tot ? ' <span class="mal">●</span>' : ''}</td></tr>`;
+  }).join('');
+  const activos = S.socios.filter((x) => x.activo && !x.sin_pases);
+  const conteo = activos.map((x) => ({ s: x, n: pasesDeSocio(x.num, tSel).length })).sort((a, b) => a.n - b.n || a.s.nombre.localeCompare(b.s.nombre, 'es'));
+  const maxN = Math.max(1, ...conteo.map((c) => c.n));
+  const repartidos = ps.filter((p) => p.tipo === 'reparto').length;
+  return `<div class="barra"><h1>Pases de partido</h1>
+    <select data-cambio="tempPases">${ts.map((t) => `<option ${t === tSel ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
+    ${S.admin ? '<button class="btn gris" data-acc="nuevoPartidoPena">+ Partido a mano</button>' : ''}</div>
+  <div class="kpis">
+    <div class="kpi acento"><div class="et">Pases por partido</div><div class="val">${tot}</div><div class="sub">${abonosReparto().length} abonos en el reparto</div></div>
+    <div class="kpi"><div class="et">Partidos en casa</div><div class="val">${ps.length}</div><div class="sub">${repartidos} de reparto · ${ps.filter((p) => p.tipo === 'venta').length} de venta</div></div>
+    <div class="kpi"><div class="et">Próximo</div><div class="val" style="font-size:16px">${prox ? 'Valencia - ' + esc(prox.rival) : '—'}</div><div class="sub">${prox ? esc(fechaPartido(prox.fecha)) : ''}</div></div>
+    <div class="kpi"><div class="et">Socios en el reparto</div><div class="val">${activos.length}</div><div class="sub">${S.socios.filter((x) => x.activo && x.sin_pases).length} no quieren pases</div></div>
+  </div>
+  <p class="nota">Los partidos en casa se añaden solos desde el calendario. Barça y Real Madrid se marcan como <b>venta</b> (sin reparto). Pulsa un partido para repartir o anotar ventas.</p>
+  <div class="tabla-env"><table><thead><tr><th>Fecha</th><th>Partido</th><th>Tipo</th><th class="num">Pases</th></tr></thead><tbody>${filas || '<tr><td colspan="4">Todavía no hay partidos. Se cargan solos desde el calendario del Valencia.</td></tr>'}</tbody></table></div>
+  <div class="tarjeta"><div class="barra" style="margin:0"><h2 style="margin:0;flex:1">Reparto de la temporada</h2><button class="enlace" data-acc="verRanking">${S.verRanking ? 'Ocultar' : 'Ver quién lleva más y menos pases'}</button></div>
+  ${S.verRanking ? `<p class="nota">El reparto automático da prioridad a quien lleva menos pases.</p><div class="ranking">${conteo.map((c) => `<div class="rk"><span>${esc(c.s.nombre)}</span><span class="rk-barra"><i style="width:${(c.n / maxN) * 100}%"></i></span><b>${c.n}</b></div>`).join('')}</div>` : ''}</div>`;
+};
+CAMBIO.tempPases = (el) => { S.tempPases = el.value; pintar(); };
+ACC.verRanking = () => { S.verRanking = !S.verRanking; pintar(); };
+ACC.abrirPartido = (b) => { S.partidoSel = Number(b.dataset.id); if (location.hash !== '#pases') location.hash = 'pases'; else pintar(); };
+ACC.volverPases = () => { S.partidoSel = null; pintar(); };
+
+function vistaPartidoPena(p) {
+  const as = asigDe(p.id);
+  const abs = abonosReparto().slice(0, NUM_PASES);
+  const ed = S.admin;
+  const enEste = new Set(as.map((a) => a.socio_num).filter(Boolean));
+  const opcionesSocio = (actual) => {
+    const lista = S.socios.filter((x) => x.activo && (!x.sin_pases || x.num === actual) && (x.num === actual || !enEste.has(x.num)))
+      .map((x) => ({ x, n: pasesDeSocio(x.num, p.temporada).length })).sort((a, b) => a.x.nombre.localeCompare(b.x.nombre, 'es'));
+    return `<option value="">— sin asignar —</option>` + lista.map(({ x, n }) => `<option value="${x.num}" ${x.num === actual ? 'selected' : ''}>${esc(x.nombre)} (${n})</option>`).join('');
+  };
+  const cab = `<div class="barra"><button class="btn gris" data-acc="volverPases">← Partidos</button>
+    <h1 style="flex:1">Valencia - ${esc(p.rival)}</h1>
+    ${ed ? `<select data-cambio="tipoPartido" data-id="${p.id}">${['reparto', 'venta', 'sin_pases'].map((t) => `<option value="${t}" ${p.tipo === t ? 'selected' : ''}>${{ reparto: 'Reparto a socios', venta: 'Venta', sin_pases: 'Sin pases' }[t]}</option>`).join('')}</select>` : ETQ_TIPO[p.tipo]}</div>
+    <p class="nota">${esc(fechaPartido(p.fecha))} · ${esc(p.competicion || '')} · temporada ${esc(p.temporada || '')}${p.notas ? ' · ' + esc(p.notas) : ''}</p>`;
+  if (p.tipo === 'sin_pases') return cab + `<div class="tarjeta"><p>Este partido no tiene pases para repartir.</p>${ed && !p.fd_id ? `<button class="btn rojo" data-acc="borrarPartidoPena" data-id="${p.id}">Borrar partido</button>` : ''}</div>`;
+  if (p.tipo === 'venta') {
+    const total = as.reduce((x, a) => x + Number(a.precio || 0), 0);
+    const filas = abs.map((ab) => {
+      const a = as.find((x) => x.abono_id === ab.id) || {};
+      return `<tr><td><b>${esc(ab.titular)}</b><div class="nota peq">nº ${esc(ab.num_abonado || '')} · sector ${esc(ab.sector || '')}</div></td>
+        <td>${ed ? `<input value="${esc(a.comprador || '')}" placeholder="Nombre del comprador" data-cambio="venta" data-campo="comprador" data-p="${p.id}" data-ab="${ab.id}">` : esc(a.comprador || '—')}</td>
+        <td class="num">${ed ? `<input type="number" step="0.01" min="0" style="width:100px" value="${a.precio ?? ''}" data-cambio="venta" data-campo="precio" data-p="${p.id}" data-ab="${ab.id}">` : (a.precio != null ? eur(a.precio) : '—')}</td>
+        <td>${ed ? `<select data-cambio="estadoVenta" data-p="${p.id}" data-ab="${ab.id}">${[['asignado', 'Reservada'], ['entregado', 'Pagada'], ['no_va', 'No vendida']].map(([v, t]) => `<option value="${v}" ${(a.estado || 'asignado') === v ? 'selected' : ''}>${t}</option>`).join('')}</select>` : ({ asignado: 'Reservada', entregado: 'Pagada', no_va: 'No vendida' }[a.estado] || '—')}</td></tr>`;
+    }).join('');
+    return cab + `<div class="kpis"><div class="kpi acento"><div class="et">Vendidas</div><div class="val">${as.filter((a) => a.comprador || a.precio).length} / ${abs.length}</div></div>
+      <div class="kpi"><div class="et">Recaudado</div><div class="val ok">${eur(total)}</div><div class="sub">${eur(as.filter((a) => a.estado === 'entregado').reduce((x, a) => x + Number(a.precio || 0), 0))} ya pagado</div></div></div>
+      <p class="nota">Partido de venta: no se reparte entre socios. Anota quién compra cada entrada y el precio.</p>
+      <div class="tabla-env"><table><thead><tr><th>Abono</th><th>Comprador</th><th class="num">Precio</th><th>Estado</th></tr></thead><tbody>${filas}</tbody></table></div>`;
+  }
+  const n = as.filter((a) => a.socio_num && a.estado !== 'no_va').length;
+  const filas = abs.map((ab, i) => {
+    const a = as.find((x) => x.abono_id === ab.id) || {};
+    const so = a.socio_num ? socio(a.socio_num) : null;
+    const tel = so ? S.priv[so.num]?.telefono : '';
+    const msg = so ? `Hola ${nombrePila(so.nombre)}, te ha tocado pase de la peña para el Valencia - ${p.rival} (${fechaPartido(p.fecha)}). Abono nº ${ab.num_abonado || ''}, sector ${ab.sector || ''}. ¡Amunt!` : '';
+    const wa = ed && tel ? urlWhatsapp(tel, msg) : '';
+    return `<tr class="${a.estado === 'no_va' ? 'baja' : ''}"><td class="num">${i + 1}</td>
+      <td><b>${esc(ab.titular)}</b><div class="nota peq">nº ${esc(ab.num_abonado || '')} · sector ${esc(ab.sector || '')}</div></td>
+      <td>${ed ? `<select data-cambio="asignarPase" data-p="${p.id}" data-ab="${ab.id}">${opcionesSocio(a.socio_num)}</select>` : (so ? `<b>${esc(so.nombre)}</b>` : '<span class="nota">sin asignar</span>')}</td>
+      <td>${a.socio_num ? (ed ? `<select data-cambio="estadoPase" data-id="${a.id}">${[['asignado', 'Asignado'], ['entregado', 'Entregado'], ['no_va', 'No va']].map(([v, t]) => `<option value="${v}" ${a.estado === v ? 'selected' : ''}>${t}</option>`).join('')}</select>` : ({ asignado: 'Asignado', entregado: 'Entregado', no_va: 'No va' }[a.estado])) : ''}</td>
+      ${ed ? `<td style="white-space:nowrap">${a.estado === 'no_va' ? `<button class="btn mini" data-acc="reasignarPase" data-id="${a.id}">Pasar al siguiente</button>` : ''}
+        ${wa ? `<a class="btn mini gris" href="${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}</td>` : ''}</tr>`;
+  }).join('');
+  return cab + `<div class="kpis"><div class="kpi acento"><div class="et">Asignados</div><div class="val">${n} / ${abs.length}</div><div class="sub">${as.filter((a) => a.estado === 'entregado').length} entregados</div></div>
+      <div class="kpi"><div class="et">No van</div><div class="val ${as.some((a) => a.estado === 'no_va') ? 'mal' : ''}">${as.filter((a) => a.estado === 'no_va').length}</div><div class="sub">se pueden pasar al siguiente</div></div></div>
+    ${ed ? `<div class="barra"><button class="btn" data-acc="repartoAuto" data-id="${p.id}">⚡ Reparto automático</button>
+      <button class="btn gris" data-acc="copiarPases" data-id="${p.id}">Copiar lista para el grupo</button>
+      ${as.length ? `<button class="btn gris" data-acc="vaciarPases" data-id="${p.id}">Vaciar reparto</button>` : ''}
+      ${!p.fd_id ? `<button class="btn rojo" data-acc="borrarPartidoPena" data-id="${p.id}">Borrar partido</button>` : ''}</div>
+      <p class="nota">El reparto automático rellena los pases libres con los socios que llevan <b>menos pases</b> esta temporada (entre paréntesis, los que lleva cada uno). Puedes cambiar cualquiera a mano.</p>`
+      : '<button class="btn gris" data-acc="copiarPases" data-id="' + p.id + '">Copiar lista</button>'}
+    <div class="tabla-env"><table><thead><tr><th class="num">#</th><th>Abono</th><th>Socio</th><th>Estado</th>${ed ? '<th></th>' : ''}</tr></thead><tbody>${filas}</tbody></table></div>`;
+}
+async function recargarPases(txt) { await cargarPases(); pintar(); if (txt) aviso(txt); }
+CAMBIO.tipoPartido = async (el) => {
+  const r = await sb.from('partidos_pena').update({ tipo: el.value }).eq('id', Number(el.dataset.id));
+  if (fallo(r.error)) return; await registrar('Pases: tipo de partido', null, null, el.value); recargarPases('Guardado.');
+};
+CAMBIO.asignarPase = async (el) => {
+  const pid = Number(el.dataset.p), ab = Number(el.dataset.ab), num = el.value ? Number(el.value) : null;
+  const previo = S.asignaciones.find((a) => a.partido_id === pid && a.abono_id === ab);
+  let r;
+  if (!num) r = previo ? await sb.from('asignaciones').delete().eq('id', previo.id) : { error: null };
+  else r = await sb.from('asignaciones').upsert({ partido_id: pid, abono_id: ab, socio_num: num, estado: 'asignado' }, { onConflict: 'partido_id,abono_id' });
+  if (fallo(r.error)) return;
+  await registrar('Pase asignado', num ? socio(num).nombre : null, previo?.socio_num ? socio(previo.socio_num)?.nombre : null, `Valencia - ${partidoPena(pid).rival}`);
+  recargarPases('Pase guardado.');
+};
+CAMBIO.estadoPase = async (el) => {
+  const r = await sb.from('asignaciones').update({ estado: el.value }).eq('id', Number(el.dataset.id));
+  if (fallo(r.error)) return; recargarPases('Guardado.');
+};
+function candidatos(p, excluir = new Set()) {
+  const ultimo = {};
+  const temp = S.partidosPena.filter((x) => x.temporada === p.temporada && x.tipo === 'reparto');
+  for (const a of S.asignaciones) {
+    const pp = temp.find((x) => x.id === a.partido_id);
+    if (pp && a.socio_num && a.estado !== 'no_va') ultimo[a.socio_num] = Math.max(ultimo[a.socio_num] || 0, new Date(pp.fecha).getTime());
+  }
+  const mezcla = (n) => ((n * 7919 + p.id * 104729) % 10007);
+  return S.socios.filter((x) => x.activo && !x.sin_pases && !excluir.has(x.num))
+    .map((x) => ({ x, n: pasesDeSocio(x.num, p.temporada).length, u: ultimo[x.num] || 0 }))
+    .sort((a, b) => a.n - b.n || a.u - b.u || mezcla(a.x.num) - mezcla(b.x.num)).map((c) => c.x);
+}
+ACC.repartoAuto = async (b) => {
+  const p = partidoPena(Number(b.dataset.id));
+  const as = asigDe(p.id);
+  const libres = abonosReparto().slice(0, NUM_PASES).filter((ab) => !as.some((a) => a.abono_id === ab.id && a.socio_num));
+  if (!libres.length) return aviso('Todos los pases ya están asignados.');
+  const usados = new Set(as.map((a) => a.socio_num).filter(Boolean));
+  const cands = candidatos(p, usados);
+  if (!cands.length) return aviso('No quedan socios disponibles.', true);
+  const filas = libres.slice(0, cands.length).map((ab, i) => ({ partido_id: p.id, abono_id: ab.id, socio_num: cands[i].num, estado: 'asignado' }));
+  if (!(await confirmar(`Se asignarán ${filas.length} pase(s) a: ${filas.map((f) => socio(f.socio_num).nombre).join(', ')}.`, { si: 'Asignar' }))) return;
+  const r = await sb.from('asignaciones').upsert(filas, { onConflict: 'partido_id,abono_id' });
+  if (fallo(r.error)) return;
+  await registrar('Reparto automático de pases', null, null, `Valencia - ${p.rival}: ${filas.length} pases`);
+  recargarPases(`${filas.length} pases asignados.`);
+};
+ACC.reasignarPase = async (b) => {
+  const a = S.asignaciones.find((x) => x.id === Number(b.dataset.id));
+  const p = partidoPena(a.partido_id);
+  const usados = new Set(asigDe(p.id).map((x) => x.socio_num).filter(Boolean));
+  const sig = candidatos(p, usados)[0];
+  if (!sig) return aviso('No quedan socios disponibles.', true);
+  if (!(await confirmar(`${socio(a.socio_num).nombre} no va. ¿Pasar el pase a ${sig.nombre}?`, { si: 'Pasar' }))) return;
+  const r = await sb.from('asignaciones').update({ socio_num: sig.num, estado: 'asignado' }).eq('id', a.id);
+  if (fallo(r.error)) return;
+  await registrar('Pase reasignado', sig.nombre, socio(a.socio_num).nombre, `Valencia - ${p.rival}`);
+  recargarPases(`Pase para ${sig.nombre}.`);
+};
+ACC.vaciarPases = async (b) => {
+  const p = partidoPena(Number(b.dataset.id));
+  if (!(await confirmar(`¿Quitar todos los pases asignados de Valencia - ${p.rival}?`, { si: 'Vaciar', peligro: true }))) return;
+  const r = await sb.from('asignaciones').delete().eq('partido_id', p.id);
+  if (fallo(r.error)) return; await registrar('Reparto de pases vaciado', null, null, `Valencia - ${p.rival}`); recargarPases('Reparto vaciado.');
+};
+ACC.copiarPases = async (b) => {
+  const p = partidoPena(Number(b.dataset.id));
+  const as = asigDe(p.id);
+  const lineas = abonosReparto().slice(0, NUM_PASES).map((ab, i) => {
+    const a = as.find((x) => x.abono_id === ab.id && x.estado !== 'no_va');
+    return `${i + 1}. ${a?.socio_num ? socio(a.socio_num).nombre : '(libre)'} — sector ${ab.sector || ''}`;
+  });
+  const txt = `🦇 PASES · Valencia - ${p.rival}\n${fechaPartido(p.fecha)}\n\n${lineas.join('\n')}\n\n¡Amunt Valencia!`;
+  try { await navigator.clipboard.writeText(txt); aviso('Lista copiada. Pégala en el grupo de WhatsApp.'); }
+  catch { abrirModal(`<h2>Lista de pases</h2><textarea rows="18" style="width:100%">${esc(txt)}</textarea>`); }
+};
+async function guardarVenta(pid, ab, cambios) {
+  const previo = S.asignaciones.find((a) => a.partido_id === pid && a.abono_id === ab) || {};
+  const fila = { partido_id: pid, abono_id: ab, socio_num: null, comprador: previo.comprador ?? null, precio: previo.precio ?? null, estado: previo.estado || 'asignado', ...cambios };
+  const r = (!fila.comprador && (fila.precio === null || fila.precio === '') && previo.id)
+    ? await sb.from('asignaciones').delete().eq('id', previo.id)
+    : await sb.from('asignaciones').upsert(fila, { onConflict: 'partido_id,abono_id' });
+  if (fallo(r.error)) return; recargarPases('Guardado.');
+}
+CAMBIO.venta = (el) => guardarVenta(Number(el.dataset.p), Number(el.dataset.ab),
+  { [el.dataset.campo]: el.dataset.campo === 'precio' ? (el.value === '' ? null : Number(el.value)) : (el.value.trim() || null) });
+CAMBIO.estadoVenta = (el) => guardarVenta(Number(el.dataset.p), Number(el.dataset.ab), { estado: el.value });
+ACC.nuevoPartidoPena = () => abrirModal(`<h2>Partido a mano</h2><p class="nota">Para Copa, amistosos o partidos que no salgan en el calendario.</p><div class="form">
+  <div class="campo"><label>Fecha y hora</label><input id="pp-fecha" type="datetime-local"></div>
+  <div class="campo"><label>Rival</label><input id="pp-rival"></div>
+  <div class="campo"><label>Competición</label><input id="pp-comp" value="Copa del Rey"></div>
+  <div class="campo"><label>Tipo</label><select id="pp-tipo"><option value="reparto">Reparto a socios</option><option value="venta">Venta</option><option value="sin_pases">Sin pases</option></select></div></div>
+  <div class="acciones"><button class="btn gris" data-acc="cerrar">Cancelar</button><button class="btn" data-acc="guardarPartidoPena">Guardar</button></div>`);
+ACC.guardarPartidoPena = async () => {
+  const f = val('pp-fecha'), rival = val('pp-rival');
+  if (!f || !rival) return aviso('Pon la fecha y el rival.', true);
+  const fecha = new Date(f).toISOString();
+  const r = await sb.from('partidos_pena').insert({ fecha, rival, competicion: val('pp-comp') || null, temporada: temporadaDe(fecha), tipo: $('#pp-tipo').value }).select('id').single();
+  if (fallo(r.error)) return;
+  cerrarModal(); S.partidoSel = r.data.id; recargarPases('Partido añadido.');
+};
+ACC.borrarPartidoPena = async (b) => {
+  if (!(await confirmar('¿Borrar este partido y sus pases?', { si: 'Borrar', peligro: true }))) return;
+  const r = await sb.from('partidos_pena').delete().eq('id', Number(b.dataset.id));
+  if (fallo(r.error)) return; S.partidoSel = null; recargarPases('Partido borrado.');
+};
+
 // ======================================================================= PARTIDOS
 VISTAS.partidos = () => {
   const F = S.futbol;
@@ -524,7 +784,7 @@ VISTAS.partidos = () => {
     return `<div class="fila ${m === prox ? 'proximo' : ''}">
       <div class="fec">${new Date(m.fecha).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}<br>${m.jornada ? 'J' + m.jornada : esc(m.competicion || '')}</div>
       <div class="loc">${nom(m.local)} ${imgEq(m.local)}</div>
-      <div class="res">${m.gl !== null && m.gv !== null ? `${m.gl} - ${m.gv}` : `<span class="nota">${new Date(m.fecha).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}</span>`}</div>
+      <div class="res">${m.gl !== null && m.gv !== null ? `${m.gl} - ${m.gv}` : `<span class="nota">${sinHora(m.fecha) ? 'por conf.' : new Date(m.fecha).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}</span>`}</div>
       <div class="vis">${imgEq(m.visitante)} ${nom(m.visitante)}</div>
       <div>${r ? `<span class="resultado r-${r}">${r}</span>` : m.estado === 'POSTPONED' ? '<span class="nota peq">apl.</span>' : ''}</div></div>`;
   }).join('');
@@ -611,6 +871,7 @@ function formSocio(s = null) {
     <div class="campo"><label>Fecha firma del mandato</label><input id="f-firma" type="date" value="${esc(s?.mandato_fecha || hoyIso())}"></div>
     ${s ? '' : `<div class="campo"><label>Personas (temporada ${esc(t.nombre)})</label><input id="f-pers" type="number" min="0" max="20" value="1"></div>`}
     <div class="campo ancho"><label>Observaciones</label><textarea id="f-obs" rows="2">${esc(s?.observaciones || '')}</textarea></div>
+    <div class="campo ancho"><label><input type="checkbox" id="f-sinpases" ${s?.sin_pases ? 'checked' : ''}> No entra en el reparto de pases</label></div>
     ${s && cuotaAct ? `<div class="campo ancho nota">Cuota ${esc(t.nombre)}: ${cuotaAct.personas} persona(s) · ${etq(cuotaAct.estado)}</div>` : ''}
   </div>`;
 }
@@ -633,7 +894,7 @@ ACC.guardarAlta = async (b) => {
   const num = Math.max(0, ...S.socios.map((s) => s.num)) + 1;
   const mand = 'CL' + String(Math.max(0, ...S.socios.map((s) => Number(String(s.mandato_ref || '').replace(/\D/g, '')) || 0)) + 1).padStart(3, '0');
   const t = activa();
-  let r = await sb.from('socios').insert({ num, nombre, mandato_ref: mand, mandato_fecha: val('f-firma') || hoyIso(), alta_temporada: t.nombre, activo: true, observaciones: val('f-obs') || null });
+  let r = await sb.from('socios').insert({ num, nombre, mandato_ref: mand, mandato_fecha: val('f-firma') || hoyIso(), alta_temporada: t.nombre, activo: true, observaciones: val('f-obs') || null, sin_pases: $('#f-sinpases').checked });
   if (fallo(r.error)) { b.disabled = false; return; }
   r = await sb.from('socios_privado').insert({ num, iban, telefono: val('f-tel') || null, email: val('f-email') || null });
   if (fallo(r.error)) { b.disabled = false; return; }
@@ -653,6 +914,7 @@ ACC.editarSocio = (el) => {
     <h2>Cuotas</h2><div class="tabla-env"><table><thead><tr><th>Temporada</th><th class="cen">Personas</th><th class="num">Importe</th><th>Estado</th></tr></thead><tbody>
     ${hist.map((c) => `<tr><td>${esc(c.temporada)}</td><td class="cen">${c.personas}</td><td class="num">${eur(importe(c))}</td><td>${etq(c.estado)}</td></tr>`).join('') || '<tr><td colspan="4">Sin cuotas</td></tr>'}
     </tbody></table></div>
+    <p class="nota">Pases esta temporada: <b>${pasesDeSocio(s.num, temporadaDe(new Date().toISOString())).length}</b>${s.sin_pases ? ' · no entra en el reparto' : ''}</p>
     ${ab.length ? `<p class="nota">Abonos a su nombre: ${ab.map((a) => esc(a.titular) + ' (' + esc(a.num_abonado) + ')').join(', ')}</p>` : ''}
     <div class="acciones">
       ${s.activo ? `<button class="btn rojo" data-acc="bajaSocio" data-num="${s.num}">Dar de baja</button>` : `<button class="btn negro" data-acc="reactivarSocio" data-num="${s.num}">Reactivar</button>`}
@@ -669,6 +931,7 @@ function fichaLectura(s) {
     <h2>Cuotas</h2><div class="tabla-env"><table><thead><tr><th>Temporada</th><th class="cen">Personas</th><th class="num">Importe</th><th>Estado</th></tr></thead><tbody>
     ${hist.map((c) => `<tr><td>${esc(c.temporada)}</td><td class="cen">${c.personas}</td><td class="num">${eur(importe(c))}</td><td>${etq(c.estado)}</td></tr>`).join('') || '<tr><td colspan="4">Sin cuotas</td></tr>'}
     </tbody></table></div>
+    <p class="nota">Pases esta temporada: <b>${pasesDeSocio(s.num, temporadaDe(new Date().toISOString())).length}</b>${s.sin_pases ? ' · no entra en el reparto' : ''}</p>
     ${ab.length ? `<p class="nota">Abonos a su nombre: ${ab.map((a) => esc(a.titular) + ' (' + esc(a.num_abonado) + ')').join(', ')}</p>` : ''}`, 'cajon');
 }
 ACC.guardarSocio = async (b) => {
@@ -679,7 +942,7 @@ ACC.guardarSocio = async (b) => {
   if (nombre !== s.nombre && S.socios.some((x) => x.nombre === nombre)) return aviso('Ya hay un socio con ese nombre.', true);
   if (iban && !ibanValido(iban) && !(await confirmar('El IBAN no es correcto. ¿Guardarlo igualmente? No entrará en la remesa.'))) return;
   b.disabled = true;
-  let r = await sb.from('socios').update({ nombre, mandato_fecha: val('f-firma') || null, observaciones: val('f-obs') || null }).eq('num', s.num);
+  let r = await sb.from('socios').update({ nombre, mandato_fecha: val('f-firma') || null, observaciones: val('f-obs') || null, sin_pases: $('#f-sinpases').checked }).eq('num', s.num);
   if (fallo(r.error)) { b.disabled = false; return; }
   r = await sb.from('socios_privado').upsert({ num: s.num, iban, telefono: val('f-tel') || null, email: val('f-email') || null });
   if (fallo(r.error)) { b.disabled = false; return; }
@@ -1017,12 +1280,13 @@ VISTAS.abonos = () => {
       <td><b>${esc(a.titular)}</b>${a.es_pena ? ' <span class="etq e-Pendiente">de la peña</span>' : ''}</td>
       <td class="mono">${esc(a.num_abonado || '')}</td><td>${esc(a.sector || '')}</td><td>${esc(a.envio || '')}</td>
       <td>${s ? esc(s.nombre) : '<span class="nota">—</span>'}</td>
+      <td class="cen">${a.en_reparto ? '<span class="ok">✓</span>' : ''}</td>
       ${S.admin ? `<td class="mono">${S.verPin[a.id] ? esc(pin || '') : '••••'} <button class="enlace" data-acc="verPin" data-id="${a.id}">${S.verPin[a.id] ? 'ocultar' : 'ver'}</button></td>` : ''}
       <td class="peq">${esc(a.nota || '')}</td></tr>`;
   }).join('');
   return `<div class="barra">${volver}<h1>Abonos del Valencia CF</h1>${S.admin ? '<button class="btn" data-acc="nuevoAbono">+ Añadir abono</button>' : ''}</div>
     <p class="nota">${S.admin ? 'Pulsa en un abono para editarlo. Los PIN solo los ve el administrador.' : 'Abonos que gestiona la peña.'}</p>
-    <div class="tabla-env"><table><thead><tr><th>Titular</th><th>Nº abonado</th><th>Sector</th><th>Envío</th><th>Socio de la peña</th>${S.admin ? '<th>PIN</th>' : ''}<th>Nota</th></tr></thead>
+    <div class="tabla-env"><table><thead><tr><th>Titular</th><th>Nº abonado</th><th>Sector</th><th>Envío</th><th>Socio de la peña</th><th class="cen">Reparto</th>${S.admin ? '<th>PIN</th>' : ''}<th>Nota</th></tr></thead>
     <tbody>${filas}</tbody></table></div>`;
 };
 ACC.verPin = (b) => { S.verPin[b.dataset.id] = !S.verPin[b.dataset.id]; pintar(); };
@@ -1036,6 +1300,7 @@ function formAbono(a = {}) {
     <div class="campo"><label>Socio de la peña</label><select id="b-soc"><option value="">—</option>
       ${S.socios.map((s) => `<option value="${s.num}" ${a.socio_num === s.num ? 'selected' : ''}>${esc(s.nombre)}</option>`).join('')}</select></div>
     <div class="campo"><label><input type="checkbox" id="b-pena" ${a.es_pena ? 'checked' : ''}> Abono de la peña</label></div>
+    <div class="campo"><label><input type="checkbox" id="b-rep" ${a.en_reparto ? 'checked' : ''}> Entra en el reparto de pases</label></div>
     <div class="campo ancho"><label>Nota</label><input id="b-nota" value="${esc(a.nota || '')}"></div></div>`;
 }
 ACC.nuevoAbono = () => abrirModal(`<h2>Nuevo abono</h2>${formAbono()}<div class="acciones"><button class="btn gris" data-acc="cerrar">Cancelar</button><button class="btn" data-acc="guardarAbono">Guardar</button></div>`);
@@ -1047,7 +1312,7 @@ ACC.editarAbono = (el) => {
 };
 ACC.guardarAbono = async (b) => {
   const datos = { titular: val('b-tit').toUpperCase(), num_abonado: val('b-num') || null, sector: val('b-sec') || null, envio: val('b-env') || null,
-    socio_num: val('b-soc') ? Number(val('b-soc')) : null, es_pena: $('#b-pena').checked, nota: val('b-nota') || null };
+    socio_num: val('b-soc') ? Number(val('b-soc')) : null, es_pena: $('#b-pena').checked, en_reparto: $('#b-rep').checked, nota: val('b-nota') || null };
   if (!datos.titular) return aviso('Falta el titular.', true);
   let id = Number(b.dataset.id) || null, r;
   if (id) r = await sb.from('abonos').update(datos).eq('id', id);
