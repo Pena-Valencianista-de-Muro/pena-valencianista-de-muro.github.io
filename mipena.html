@@ -60,6 +60,92 @@
     .lista { margin: 8px 0 0; padding-left: 20px; font-size: 14px; line-height: 1.6; }
     .oculto { display: none !important; }
     #justificante { display: none; }
+    /* ===== panel tipo app ===== */
+    body.panel header { display: none; }
+    body.panel main { padding: 0 0 92px; max-width: 520px; }
+    .hero { position: relative; color: #fff; padding: 22px 18px 64px; background: linear-gradient(rgba(10,10,10,.55), rgba(10,10,10,.92)), url("foto-pena.jpg") center 30% / cover; border-radius: 0 0 26px 26px; }
+    .hero-top { display: flex; align-items: center; gap: 10px; font-size: 12.5px; letter-spacing: .08em; color: #ee7f00; font-weight: 800; }
+    .hero-top img { width: 34px; height: 34px; }
+    .hero h2 { font-size: 26px; margin: 18px 0 2px; color: #fff; }
+    .hero .sub { font-size: 14px; color: #ddd; }
+    .hero .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    .hero .pill { background: rgba(255,255,255,.14); backdrop-filter: blur(4px); border-radius: 30px; padding: 6px 12px; font-size: 13px; font-weight: 700; }
+    .zona { padding: 0 14px; margin-top: -44px; position: relative; display: flex; flex-direction: column; gap: 14px; }
+    .card { background: #fff; border-radius: 22px; padding: 18px; box-shadow: 0 6px 22px rgba(0,0,0,.08); }
+    .card h3 { margin: 0 0 10px; font-size: 13px; letter-spacing: .07em; text-transform: uppercase; color: #888; display: flex; justify-content: space-between; align-items: center; }
+    /* partido */
+    .partido { background: #111; color: #fff; }
+    .partido h3 { color: #ee7f00; }
+    .vs { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; text-align: center; gap: 6px; margin: 6px 0 12px; }
+    .vs img, .vs .sin { width: 64px; height: 64px; object-fit: contain; display: block; margin: 0 auto 6px; }
+    .vs .sin { border-radius: 50%; background: #333; display: grid; place-items: center; font-size: 26px; }
+    .vs b { font-size: 15px; }
+    .vs .x { font-size: 13px; color: #aaa; font-weight: 800; }
+    .fecha-p { text-align: center; font-size: 14.5px; color: #ddd; }
+    .cuenta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0 4px; }
+    .cuenta div { background: #1f1f1f; border-radius: 14px; padding: 10px 4px; text-align: center; }
+    .cuenta b { display: block; font-size: 24px; color: #ee7f00; }
+    .cuenta span { font-size: 11.5px; color: #aaa; text-transform: uppercase; letter-spacing: .05em; }
+    .bus { display: flex; gap: 12px; align-items: center; background: #ee7f00; color: #fff; border-radius: 16px; padding: 12px 14px; margin-top: 12px; }
+    .bus .ico { font-size: 28px; }
+    .bus b { font-size: 18px; display: block; }
+    .bus small { font-size: 13px; opacity: .95; }
+    .info-p { font-size: 13.5px; color: #bbb; text-align: center; margin-top: 10px; }
+    /* cuota */
+    .cuota { color: #fff; }
+    .cuota.ok { background: linear-gradient(135deg, #1e9e50, #157a3c); }
+    .cuota.pend { background: linear-gradient(135deg, #f0a020, #d97f00); }
+    .cuota.mal { background: linear-gradient(135deg, #d63a2f, #a92219); }
+    .cuota.gris { background: linear-gradient(135deg, #777, #555); }
+    .cuota h3 { color: rgba(255,255,255,.85); }
+    .cuota .importe { font-size: 38px; font-weight: 800; line-height: 1.1; }
+    .cuota .estado { font-size: 17px; font-weight: 800; display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+    .cuota .det { font-size: 13.5px; opacity: .92; margin-top: 6px; }
+    .cuota .boton-b { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; background: rgba(255,255,255,.2); color: #fff; border: 0; border-radius: 12px; padding: 11px 14px; font: inherit; font-weight: 700; cursor: pointer; }
+    .cuota .aviso-b { background: rgba(255,255,255,.18); border-radius: 12px; padding: 10px 12px; margin-top: 12px; font-size: 13.5px; }
+    .anteriores { margin-top: 10px; font-size: 13px; opacity: .92; }
+    .anteriores button { background: none; border: 0; color: #fff; text-decoration: underline; font: inherit; cursor: pointer; padding: 0; }
+    /* pase */
+    .ticket { position: relative; display: grid; grid-template-columns: 86px 1fr; padding: 0; overflow: hidden; }
+    .ticket .num { background: #ee7f00; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px 6px; border-right: 3px dashed #fff; }
+    .ticket .num span { font-size: 11px; letter-spacing: .1em; font-weight: 800; }
+    .ticket .num b { font-size: 40px; line-height: 1; }
+    .ticket .cuerpo { padding: 14px 16px; }
+    .ticket .cuerpo .t { font-size: 12px; letter-spacing: .07em; color: #888; text-transform: uppercase; font-weight: 700; }
+    .ticket .cuerpo .partido-t { font-size: 18px; font-weight: 800; margin: 4px 0 2px; display: flex; align-items: center; gap: 8px; }
+    .ticket .cuerpo .partido-t img { width: 26px; height: 26px; object-fit: contain; }
+    .ticket .cuerpo .f { font-size: 13.5px; color: #555; }
+    .ticket details { margin-top: 8px; }
+    .ticket summary { color: #ee7f00; font-weight: 700; font-size: 14px; cursor: pointer; list-style: none; }
+    .ticket summary::-webkit-details-marker { display: none; }
+    .ticket ol { margin: 8px 0 0; padding-left: 20px; font-size: 13.5px; line-height: 1.7; }
+    /* liga */
+    .liga { display: flex; align-items: center; gap: 14px; }
+    .liga .pos { width: 64px; height: 64px; border-radius: 18px; background: #111; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; flex: none; }
+    .liga .pos b { font-size: 24px; line-height: 1; } .liga .pos span { font-size: 11px; color: #aaa; }
+    .racha { display: flex; gap: 6px; margin-top: 6px; }
+    .racha span { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 13px; }
+    .r-V { background: #1e9e50; } .r-E { background: #c99700; } .r-D { background: #c0392b; }
+    /* gestiones */
+    .acciones-g { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .acciones-g button { background: #fff; border: 0; border-radius: 18px; padding: 14px 6px 12px; font: inherit; font-size: 13px; font-weight: 700; color: #222; cursor: pointer; box-shadow: 0 6px 22px rgba(0,0,0,.08); }
+    .acciones-g button .c { width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; margin: 0 auto 8px; font-size: 24px; background: #fde8d0; }
+    .acciones-g button[disabled] { opacity: .45; }
+    /* noticias */
+    .carrusel { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 2px 14px 8px; margin: 0 -14px; -webkit-overflow-scrolling: touch; }
+    .carrusel::-webkit-scrollbar { display: none; }
+    .nota-n { flex: 0 0 78%; scroll-snap-align: start; background: #fff; border-radius: 18px; padding: 14px; text-decoration: none; color: #111; box-shadow: 0 6px 22px rgba(0,0,0,.08); display: flex; flex-direction: column; justify-content: space-between; min-height: 120px; }
+    .nota-n b { font-size: 14.5px; line-height: 1.35; }
+    .nota-n small { color: #ee7f00; font-weight: 700; font-size: 12px; margin-top: 10px; }
+    .titulo-z { font-size: 13px; letter-spacing: .07em; text-transform: uppercase; color: #888; font-weight: 800; margin: 8px 4px -4px; }
+    /* barra inferior */
+    .tabbar { position: fixed; left: 0; right: 0; bottom: 0; background: #0b0b0b; display: none; justify-content: space-around; padding: 8px 6px calc(8px + env(safe-area-inset-bottom)); z-index: 10; border-top: 3px solid #ee7f00; }
+    body.panel .tabbar { display: flex; }
+    .tabbar button { background: none; border: 0; color: #bbb; font: inherit; font-size: 11px; font-weight: 700; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; flex: 1; }
+    .tabbar button span { font-size: 22px; }
+    .tabbar button.activo { color: #ee7f00; }
+    .pend-g { background: #fff0c2; color: #8a5a00; border-radius: 16px; padding: 12px 14px; font-size: 14px; }
+    .salir2 { display: block; margin: 8px auto 0; background: none; border: 0; color: #999; font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
     @media print { body > *:not(#justificante) { display: none !important; } #justificante { display: block !important; font-family: Arial, sans-serif; } }
   </style>
 </head>
@@ -97,24 +183,28 @@
 
   <!-- Panel -->
   <section id="menu" class="oculto">
-    <div class="caja" style="padding:14px 16px"><h2 id="t-hola" style="margin:0"></h2><div class="peq" id="t-resumen"></div></div>
-    <div id="t-pend" class="aviso oculto"></div>
-
-    <div class="tarjeta" id="c-cuota"></div>
-    <div class="tarjeta" id="c-pase"></div>
-    <div class="tarjeta" id="c-prox"></div>
-
-    <div class="titulo-sec">Mis gestiones</div>
-    <div class="gest">
-      <button data-ir="cuenta"><span>🏦</span>Cambiar cuenta</button>
-      <button data-ir="personas"><span>👨‍👩‍👧</span>Personas</button>
-      <button data-ir="baja" id="op-baja"><span>👋</span>Darme de baja</button>
+    <div class="hero" id="sec-inicio">
+      <div class="hero-top"><img src="escudo.png" alt="">MI PEÑA</div>
+      <h2 id="t-hola"></h2>
+      <div class="sub" id="t-resumen"></div>
+      <div class="chips" id="t-chips"></div>
     </div>
-
-    <div class="titulo-sec">Noticias del Valencia</div>
-    <div class="tarjeta" id="c-noticias"></div>
-
-    <button class="salir" id="b-salir">Salir de mi página en este móvil</button>
+    <div class="zona">
+      <div class="pend-g oculto" id="t-pend"></div>
+      <div class="card partido" id="c-prox"></div>
+      <div class="card cuota" id="c-cuota"></div>
+      <div class="card ticket" id="c-pase"></div>
+      <div class="card" id="c-liga"></div>
+      <div class="titulo-z" id="sec-gestiones">Mis gestiones</div>
+      <div class="acciones-g">
+        <button data-ir="cuenta"><div class="c">🏦</div>Cambiar cuenta</button>
+        <button data-ir="personas"><div class="c">👨‍👩‍👧</div>Personas</button>
+        <button data-ir="baja" id="op-baja"><div class="c">👋</div>Darme de baja</button>
+      </div>
+      <div class="titulo-z">Noticias del Valencia</div>
+      <div class="carrusel" id="c-noticias"></div>
+      <button class="salir2" id="b-salir">Salir de mi página en este móvil</button>
+    </div>
   </section>
 
   <!-- Cuenta -->
@@ -165,6 +255,13 @@
   <div id="hecho" class="caja hecho oculto"><div class="ico">✅</div><h2>¡Enviado!</h2><p>El tesorero lo revisará y te confirmará el cambio.</p>
     <button class="btn principal" data-ir="menu" style="max-width:260px">Volver a mi página</button></div>
 </main>
+<nav class="tabbar">
+  <button class="activo" data-ir-sec="sec-inicio"><span>🏠</span>Inicio</button>
+  <button data-ir-sec="c-prox"><span>⚽</span>Partido</button>
+  <button data-ir-sec="c-cuota"><span>🧾</span>Cuota</button>
+  <button data-ir-sec="c-pase"><span>🎟</span>Pase</button>
+  <button data-ir-sec="sec-gestiones"><span>⚙️</span>Gestiones</button>
+</nav>
 <div id="justificante"></div>
 <script>
 (() => {
@@ -183,7 +280,17 @@
   let info = null;
 
   const secciones = ['entrar', 'telefono', 'menu', 'cuenta', 'personas', 'baja', 'hecho'];
-  function ir(id) { $('#cargando').classList.add('oculto'); secciones.forEach((s) => $('#' + s).classList.toggle('oculto', s !== id)); window.scrollTo(0, 0); if (id === 'cuenta') ajustar(); }
+  function ir(id) { $('#cargando').classList.add('oculto'); secciones.forEach((s) => $('#' + s).classList.toggle('oculto', s !== id)); document.body.classList.toggle('panel', id === 'menu'); window.scrollTo(0, 0); if (id === 'cuenta') ajustar(); }
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-ir-sec]'); if (!t) return;
+    document.querySelectorAll('.tabbar button').forEach((x) => x.classList.toggle('activo', x === t));
+    const el = document.getElementById(t.dataset.irSec); if (el) window.scrollTo({ top: t.dataset.irSec === 'sec-inicio' ? 0 : el.getBoundingClientRect().top + window.scrollY - 14, behavior: 'smooth' });
+  });
+  let reloj = null;
+  function cuentaAtras(f) {
+    const ms = new Date(f) - Date.now(); if (ms <= 0) return null;
+    return { d: Math.floor(ms / 86400000), h: Math.floor((ms % 86400000) / 3600000), m: Math.floor((ms % 3600000) / 60000) };
+  }
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-ir]'); if (b && !b.disabled) ir(b.dataset.ir); });
 
   // ---------- entrada
@@ -291,39 +398,57 @@
   function pintar() {
     const d = info;
     $('#t-pena').textContent = d.pena;
-    const pila = d.nombre.split(' ')[0]; $('#t-hola').textContent = `Hola, ${pila.charAt(0) + pila.slice(1).toLowerCase()} 👋`;
-    $('#t-resumen').textContent = d.activo ? `Socio nº ${d.num}${d.personas ? ' · ' + d.personas + ' persona(s)' : ''}` : `Socio nº ${d.num} · de baja`;
+    const pila = d.nombre.split(' ')[0];
+    $('#t-hola').textContent = `Hola, ${pila.charAt(0) + pila.slice(1).toLowerCase()} 👋`;
+    $('#t-resumen').textContent = d.activo ? `Socio nº ${d.num}${d.alta ? ' · desde ' + d.alta.slice(0, 4) : ''}` : `Socio nº ${d.num} · de baja`;
+    const est = d.estado;
+    $('#t-chips').innerHTML = `${d.personas ? `<span class="pill">👥 ${d.personas} persona${d.personas > 1 ? 's' : ''}</span>` : ''}${d.grupo ? `<span class="pill">🎟 Grupo ${d.grupo.num}</span>` : ''}${est ? `<span class="pill">${est === 'Cobrado' ? '✅ Cuota pagada' : est === 'Devuelto' ? '⚠️ Recibo devuelto' : est === 'Pendiente' ? '⏳ Cuota pendiente' : est}</span>` : ''}`;
     $('#t-pend').classList.toggle('oculto', !d.pendientes.length);
-    $('#t-pend').textContent = d.pendientes.length ? 'Pendiente de revisar por el tesorero: ' + [...new Set(d.pendientes)].map((x) => TXT[x]).join(', ') + '.' : '';
+    $('#t-pend').textContent = d.pendientes.length ? '⏳ El tesorero tiene pendiente revisar tu ' + [...new Set(d.pendientes)].map((x) => TXT[x]).join(', ') + '.' : '';
     $('#op-baja').disabled = !d.activo;
-
-    // cuota
-    const est = d.estado, chip = est === 'Cobrado' ? 'c-ok">Pagada' : est === 'Devuelto' ? 'c-mal">Devuelta' : est === 'Pendiente' ? 'c-pend">Pendiente de cobro' : est === 'No paga' ? 'c-gris">No paga' : 'c-gris">Sin cuota';
-    const imp = (d.personas || 0) * d.precio;
-    $('#c-cuota').innerHTML = `<div class="et"><span>🧾 Cuota ${esc(d.temporada)}</span><span class="chip ${chip}</span></div>
-      <div class="grande">${d.personas ? eur(imp) : '—'}</div>
-      <div class="peq">${d.personas ? `${d.personas} persona(s) × ${eur(d.precio)}` : ''}${est === 'Pendiente' ? ' · se cobrará por domiciliación en tu cuenta ' + esc(d.iban.slice(-4)) : ''}</div>
-      ${est === 'Devuelto' ? `<div class="aviso" style="margin:10px 0 0">Tu recibo ha sido devuelto. Puedes pagar por Bizum al tesorero${d.ibanPena ? ' o por transferencia a <b>' + esc(d.ibanPena) + '</b>' : ''} indicando tu nombre.</div>` : ''}
-      ${est === 'Cobrado' ? `<button class="enlace" onclick="justificante('${esc(d.temporada)}')">⬇ Descargar justificante de pago</button>` : ''}
-      ${d.cuotas.filter((c) => c.temporada !== d.temporada && c.estado === 'Cobrado').slice(0, 3).map((c) => `<div class="peq">${esc(c.temporada)}: ${eur(c.importe)} pagada · <button class="enlace" style="margin:0" onclick="justificante('${esc(c.temporada)}')">justificante</button></div>`).join('')}`;
-
-    // pase
-    $('#c-pase').innerHTML = d.grupo
-      ? `<div class="et"><span>🎟 Tu pase · grupo ${d.grupo.num}</span>${d.pase ? `<span class="chip ${d.pase.pasado ? 'c-gris">Ya jugado' : 'c-ok">Esta temporada'}</span>` : ''}</div>
-        ${d.pase ? `<div class="medio">Valencia - ${esc(d.pase.rival)}</div><div class="peq">${esc(fechaP(d.pase.fecha))} · Mestalla</div>` : '<div class="peq">Tu grupo aún no tiene partido asignado esta temporada.</div>'}
-        <details style="margin-top:8px"><summary class="enlace" style="display:inline;cursor:pointer">Ver quién va en tu grupo</summary><ol class="lista">${d.grupo.personas.map((n) => `<li>${esc(n)}</li>`).join('')}</ol></details>`
-      : `<div class="et"><span>🎟 Pases</span></div><div class="peq">No te hemos encontrado en ningún grupo de pases. Si crees que es un error, díselo al tesorero.</div>`;
 
     // próximo partido
     const p = d.proximo;
-    $('#c-prox').innerHTML = `<div class="et"><span>🏟 Próximo partido en casa</span>${d.liga ? `<span class="chip c-gris">${d.liga.pos}º · ${d.liga.pts} pts</span>` : ''}</div>
-      ${p ? `<div class="medio">Valencia - ${esc(p.rival)}</div><div class="peq">${esc(fechaP(p.fecha))}</div>
-        <div class="peq">${p.tipo === 'venta' ? 'Partido de venta de entradas.' : p.grupo ? `Pases: grupo ${p.grupo}${d.grupo && d.grupo.num === p.grupo ? ' (¡el tuyo!)' : ''}.` : 'Grupo de pases por asignar.'}</div>
-        ${p.bus ? `<div class="dato" style="margin-bottom:0">🚌 Autobús: salida a las <b>${esc(p.bus)} h</b> desde ${esc(p.lugar || 'la Estación (Muro de Alcoy)')}</div>` : ''}`
-      : '<div class="peq">No hay partidos en casa programados.</div>'}`;
+    const escV = d.escudoVcf ? `<img src="${esc(d.escudoVcf)}" alt="">` : '<img src="escudo.png" alt="">';
+    const escR = (u) => (u ? `<img src="${esc(u)}" alt="">` : '<div class="sin">⚽</div>');
+    if (p) {
+      $('#c-prox').innerHTML = `<h3><span>Próximo en Mestalla</span>${p.tipo === 'venta' ? '<span>Venta</span>' : p.grupo ? `<span>Grupo ${p.grupo}${d.grupo && d.grupo.num === p.grupo ? ' ⭐' : ''}</span>` : ''}</h3>
+        <div class="vs"><div>${escV}<b>Valencia</b></div><div class="x">VS</div><div>${escR(p.escudo)}<b>${esc(p.rival)}</b></div></div>
+        <div class="fecha-p">${esc(fechaP(p.fecha))}</div>
+        <div class="cuenta" id="reloj"></div>
+        ${p.bus ? `<div class="bus"><div class="ico">🚌</div><div><b>Salida ${esc(p.bus)} h</b><small>desde ${esc(p.lugar || 'la Estación (Muro de Alcoy)')}</small></div></div>` : ''}
+        ${d.grupo && d.grupo.num === p.grupo ? '<div class="info-p">⭐ ¡Este partido le toca a tu grupo!</div>' : ''}`;
+      const pintarReloj = () => { const c = cuentaAtras(p.fecha); const el = $('#reloj'); if (!el) return; el.innerHTML = c ? `<div><b>${c.d}</b><span>días</span></div><div><b>${c.h}</b><span>horas</span></div><div><b>${c.m}</b><span>min</span></div>` : ''; el.style.display = c ? '' : 'none'; };
+      pintarReloj(); clearInterval(reloj); reloj = setInterval(pintarReloj, 30000);
+    } else $('#c-prox').innerHTML = '<h3>Próximo en Mestalla</h3><div class="fecha-p">No hay partidos en casa programados.</div>';
+
+    // cuota
+    const imp = (d.personas || 0) * d.precio;
+    const cls = est === 'Cobrado' ? 'ok' : est === 'Devuelto' ? 'mal' : est === 'Pendiente' ? 'pend' : 'gris';
+    $('#c-cuota').className = 'card cuota ' + cls;
+    $('#c-cuota').innerHTML = `<h3><span>Cuota ${esc(d.temporada)}</span></h3>
+      <div class="importe">${d.personas ? eur(imp) : '—'}</div>
+      <div class="estado">${est === 'Cobrado' ? '✅ Pagada' : est === 'Devuelto' ? '⚠️ Recibo devuelto' : est === 'Pendiente' ? '⏳ Pendiente de cobro' : est === 'No paga' ? 'No paga esta temporada' : 'Sin cuota'}</div>
+      <div class="det">${d.personas ? `${d.personas} persona(s) × ${eur(d.precio)}` : ''}${est === 'Pendiente' ? ` · se cobrará en tu cuenta acabada en ${esc(d.iban.slice(-4))}` : ''}</div>
+      ${est === 'Devuelto' ? `<div class="aviso-b">Puedes pagar por Bizum al tesorero${d.ibanPena ? ` o por transferencia a <b>${esc(d.ibanPena)}</b>` : ''}, indicando tu nombre.</div>` : ''}
+      ${est === 'Cobrado' ? `<button class="boton-b" onclick="justificante('${esc(d.temporada)}')">⬇ Descargar justificante</button>` : ''}
+      ${d.cuotas.filter((c) => c.temporada !== d.temporada && c.estado === 'Cobrado').length ? `<div class="anteriores">Anteriores: ${d.cuotas.filter((c) => c.temporada !== d.temporada && c.estado === 'Cobrado').slice(0, 3).map((c) => `<button onclick="justificante('${esc(c.temporada)}')">${esc(c.temporada)}</button>`).join(' · ')}</div>` : ''}`;
+
+    // pase
+    if (d.grupo) {
+      $('#c-pase').innerHTML = `<div class="num"><span>GRUPO</span><b>${d.grupo.num}</b></div>
+        <div class="cuerpo"><div class="t">Tu pase de la peña</div>
+          ${d.pase ? `<div class="partido-t">${d.pase.escudo ? `<img src="${esc(d.pase.escudo)}" alt="">` : ''}vs ${esc(d.pase.rival)}</div><div class="f">${esc(fechaP(d.pase.fecha))}${d.pase.pasado ? ' · ya jugado' : ''}</div>` : '<div class="f" style="margin-top:6px">Tu grupo aún no tiene partido esta temporada.</div>'}
+          <details><summary>👥 Ver quién va (${d.grupo.personas.length})</summary><ol>${d.grupo.personas.map((n) => `<li>${esc(n)}</li>`).join('')}</ol></details></div>`;
+    } else $('#c-pase').innerHTML = '<div class="num"><span>PASE</span><b>?</b></div><div class="cuerpo"><div class="t">Tu pase de la peña</div><div class="f" style="margin-top:6px">No te hemos encontrado en ningún grupo. Si es un error, díselo al tesorero.</div></div>';
+
+    // liga
+    $('#c-liga').innerHTML = d.liga ? `<div class="liga"><div class="pos"><b>${d.liga.pos}º</b><span>${d.liga.pts} pts</span></div>
+      <div><div style="font-weight:800">Valencia en LaLiga</div><div class="peq" style="margin:0">${d.liga.pj} partidos jugados</div>
+      ${d.racha && d.racha.length ? `<div class="racha">${d.racha.map((r) => `<span class="r-${r}">${r}</span>`).join('')}</div>` : ''}</div></div>` : '<div class="peq">Clasificación no disponible ahora mismo.</div>';
 
     // noticias
-    $('#c-noticias').innerHTML = d.noticias.length ? d.noticias.map((n) => `<a class="noticia" href="${esc(n.enlace)}" target="_blank" rel="noopener noreferrer">${esc(n.titulo)}<small>${esc(n.fuente || '')}</small></a>`).join('') : '<div class="peq">Sin noticias ahora mismo.</div>';
+    $('#c-noticias').innerHTML = d.noticias.length ? d.noticias.map((n) => `<a class="nota-n" href="${esc(n.enlace)}" target="_blank" rel="noopener noreferrer"><b>${esc(n.titulo)}</b><small>${esc(n.fuente || 'Leer')} →</small></a>`).join('') : '<div class="nota-n"><b>Sin noticias ahora mismo.</b></div>';
 
     // gestiones
     $('#t-iban').textContent = d.iban || '—';
