@@ -312,3 +312,5 @@ tr.sel td { background: rgba(238,127,0,.09); }
 .opciones-pago b { display: block; }
 .opciones-pago small { color: var(--texto-2); }
 .sel-rapida { font-size: 13.5px; color: var(--texto-2); margin: 2px 0 6px; }
+/* pantalla de entrada con foto de la peña */
+body.modo-acceso.con-foto { background: linear-gradient(rgba(8,8,8,.70), rgba(8,8,8,.88)), url("foto-pena.jpg") center 30% / cover no-repeat fixed, #0b0b0b; }

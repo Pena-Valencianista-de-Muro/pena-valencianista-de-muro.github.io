@@ -40,11 +40,17 @@
     .hecho { text-align: center; padding: 40px 16px; }
     .hecho div { font-size: 56px; }
     .oculto { display: none; }
+    .portada { position: relative; max-width: 640px; margin: 14px auto 0; padding: 0 14px; }
+    .portada img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; object-position: center 30%; border-radius: 14px; }
+    .portada-txt { position: absolute; left: 14px; right: 14px; bottom: 0; padding: 40px 16px 14px; border-radius: 0 0 14px 14px; background: linear-gradient(transparent, rgba(0,0,0,.78)); color: #fff; display: flex; flex-direction: column; gap: 2px; }
+    .portada-txt b { font-size: 21px; }
+    .portada-txt span { font-size: 14px; opacity: .92; }
     @media (max-width: 480px) { .fila { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
 <header><img src="escudo.png" alt=""><div><h1 id="t-pena">Peña Valencianista de Muro</h1><small>HAZTE SOCIO</small></div></header>
+<div class="portada"><img src="foto-pena.jpg" alt="Socios de la Peña Valencianista de Muro"><div class="portada-txt"><b>Únete a la peña</b><span>Mestalla, viajes, comidas y mucho Valencia. ¡Amunt!</span></div></div>
 <main>
   <div id="cargando" class="caja">Cargando…</div>
   <form id="form" class="oculto" novalidate>

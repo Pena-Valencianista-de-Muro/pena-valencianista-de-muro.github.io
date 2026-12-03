@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import {
   ESTADOS, esc, limpiarIban, ibanValido, ibanBonito, mascara, idAcreedor, eur, fecha, fechaHora, hoyIso, sello,
   xmlSepa, csv, urlWhatsapp, siguienteTemporada, nombrePila,
-} from './util.js?v=15';
+} from './util.js?v=16';
 
 const SUPABASE_URL = 'https://ejxdgyrffengmkmpuvjh.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVqeGRneXJmZmVuZ21rbXB1dmpoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyODA0NjEsImV4cCI6MjExMTg1NjQ2MX0.m6wO0dhs46PGZoP1Ho21FmxE-enRTH2XTrC2AMUcwIQ';
@@ -287,7 +287,7 @@ const DOMINIO_USUARIOS = '@pvmuro.local';
 const aCorreo = (u) => { const t = String(u || '').trim().toLowerCase(); return t.includes('@') ? t : t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9._-]/g, '') + DOMINIO_USUARIOS; };
 const verUsuario = (e) => String(e || '').endsWith(DOMINIO_USUARIOS) ? String(e).slice(0, -DOMINIO_USUARIOS.length) : e;
 // ---------- actualización automática: si hay versión nueva publicada, recarga sola
-const VERSION_APP = 15;
+const VERSION_APP = 16;
 (async () => {
   try {
     const v = Number((await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text())).trim());
@@ -312,7 +312,7 @@ async function arrancar() {
   }
   S.yo = p; S.admin = p.rol === 'admin'; S.bus = p.rol === 'autobus';
   document.body.classList.toggle('rol-bus', S.bus);
-  document.body.classList.remove('modo-acceso');
+  document.body.classList.remove('modo-acceso', 'con-foto');
   $('#cabecera').classList.remove('oculto');
   $('#menu').classList.remove('oculto');
   try { await cargar(); } catch (err) { app.innerHTML = `<div class="tarjeta"><h1>Error</h1><p>${esc(err.message)}</p></div>`; return; }
@@ -322,7 +322,7 @@ async function arrancar() {
 }
 const ESCUDO_PUBLICO = `${SUPABASE_URL}/storage/v1/object/public/publico/escudo`;
 function marcoAcceso(tarjeta, sub = 'Gestión de socios, cuotas y abonos') {
-  document.body.classList.add('modo-acceso');
+  document.body.classList.add('modo-acceso', 'con-foto');
   app.innerHTML = `<div class="acceso">
     <div class="acc-logo"><img id="acc-escudo" alt="Escudo"><span id="acc-iniciales" class="oculto">PV</span></div>
     <div class="acc-titulo">TESORERÍA PEÑA VALENCIANISTA <span>DE MURO</span></div>
