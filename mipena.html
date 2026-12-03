@@ -234,11 +234,10 @@
   <section id="telefono" class="oculto">
     <div class="caja">
       <h2>📱 Tu móvil</h2>
-      <p style="margin:0;color:#555;font-size:14.5px">Así la peña podrá avisarte de pases, autobuses y cuotas por WhatsApp.</p>
+      <p style="margin:0;color:#555;font-size:14.5px">Es necesario para entrar en <b>Mi peña</b>: así la peña podrá avisarte de pases, autobuses y cuotas por WhatsApp.</p>
       <label for="t-movil">Número de móvil</label><input id="t-movil" type="tel" inputmode="tel" autocomplete="tel" placeholder="600 000 000">
       <div class="error" id="err-telefono"></div>
       <button class="btn principal" id="b-telefono">Guardar</button>
-      <button class="salir" id="b-saltar-tel" style="margin-top:12px">Ahora no</button>
     </div>
   </section>
 
@@ -330,7 +329,7 @@
 <div id="justificante"></div>
 <script>
 // actualización automática de la página
-const VERSION_MIPENA = 20;
+const VERSION_MIPENA = 21;
 fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()).then(async (t) => {
   const v = Number(t.trim()); let ya = null; try { ya = sessionStorage.getItem('mp_recargado'); } catch { /* nada */ }
   if (v > VERSION_MIPENA && ya !== String(v)) { try { sessionStorage.setItem('mp_recargado', String(v)); } catch { /* nada */ } await fetch('mipena.html', { cache: 'reload' }).catch(() => {}); location.reload(); }
@@ -401,7 +400,6 @@ fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()
     if (r.error) { err.textContent = r.error; err.style.display = 'block'; return; }
     info.tieneTelefono = true; ir('menu');
   });
-  $('#b-saltar-tel').addEventListener('click', () => { try { sessionStorage.setItem('sin_tel', '1'); } catch { /* nada */ } ir('menu'); });
 
   // ---------- IBAN
   const limpiar = (t) => String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -539,7 +537,7 @@ fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()
         <div class="vs"><div>${escV}<b>Valencia</b></div><div class="x">VS</div><div>${escR(p.escudo)}<b>${esc(p.rival)}</b></div></div>
         <div class="fecha-p">${esc(fechaP(p.fecha))}</div>
         <div class="cuenta" id="reloj"></div>
-        ${p.bus ? `<div class="bus"><div class="ico">🚌</div><div><b>Salida ${esc(p.bus)} h</b><small>desde ${esc(p.lugar || 'la Estación (Muro de Alcoy)')}</small></div></div>` : ''}
+        ${p.bus ? `<div class="bus"><div class="ico">🚌</div><div><b>Salida ${esc(p.bus)} h</b><small>desde ${esc(p.lugar || 'la Estación (Muro de Alcoy)')}${p.precioBus != null ? ` · <b style="display:inline;font-size:13px">${esc(String(Number(p.precioBus)).replace('.', ','))} €</b> ida y vuelta` : ''}</small></div></div>` : ''}
         ${d.grupo && d.grupo.num === p.grupo ? '<div class="info-p">⭐ ¡Este partido le toca a tu grupo!</div>' : ''}`;
       const pintarReloj = () => {
         const c = cuentaAtras(p.fecha); const el = $('#reloj'); if (!el) return;
@@ -592,8 +590,7 @@ fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()
     const d = await llamar({ accion: 'info' });
     if (d.error) { if (d.salir) { guardado.quitar(); token = ''; } ir('entrar'); if (d.salir) { const e = $('#err-entrar'); e.textContent = d.error; e.style.display = 'block'; } return; }
     info = d; pintar();
-    let saltado = false; try { saltado = sessionStorage.getItem('sin_tel') === '1'; } catch { /* nada */ }
-    ir(!d.tieneTelefono && !saltado ? 'telefono' : 'menu');
+    ir(!d.tieneTelefono ? 'telefono' : 'menu');
   }
   if (token) cargar().catch(() => { $('#cargando').textContent = 'No se ha podido cargar. Comprueba la conexión.'; });
   else ir('entrar');

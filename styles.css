@@ -379,3 +379,13 @@ tbody tr { transition: background-color .15s ease; }
 body.modo-acceso.con-foto { animation: aparecer .8s ease; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+.precio-bus { display: flex; flex-direction: column; gap: 6px; background: var(--hover); border-radius: 10px; padding: 10px 12px; }
+.precio-bus > b { font-size: 18px; color: var(--naranja); }
+.precio-bus summary { cursor: pointer; color: var(--naranja); font-weight: 700; font-size: 13.5px; list-style: none; }
+.precio-bus summary::-webkit-details-marker { display: none; }
+.precio-bus[open] summary, details[open] > summary { margin-bottom: 8px; }
+.precio-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; animation: subir .25s ease; }
+.precio-edit input[type=number] { width: 110px; }
+.precio-edit .chk { display: flex; align-items: center; gap: 6px; font-weight: 400; font-size: 13.5px; width: 100%; }
+.form .campo .precio-edit label.chk { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 400; font-size: 13.5px; width: 100%; }
+.form .campo .precio-edit label.chk input { width: 18px; height: 18px; flex: none; margin: 0; accent-color: var(--naranja); }

@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import {
   ESTADOS, esc, limpiarIban, ibanValido, ibanBonito, mascara, idAcreedor, eur, fecha, fechaHora, hoyIso, sello,
   xmlSepa, csv, urlWhatsapp, siguienteTemporada, nombrePila,
-} from './util.js?v=20';
+} from './util.js?v=21';
 
 const SUPABASE_URL = 'https://ejxdgyrffengmkmpuvjh.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVqeGRneXJmZmVuZ21rbXB1dmpoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyODA0NjEsImV4cCI6MjExMTg1NjQ2MX0.m6wO0dhs46PGZoP1Ho21FmxE-enRTH2XTrC2AMUcwIQ';
@@ -310,7 +310,7 @@ const DOMINIO_USUARIOS = '@pvmuro.local';
 const aCorreo = (u) => { const t = String(u || '').trim().toLowerCase(); return t.includes('@') ? t : t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9._-]/g, '') + DOMINIO_USUARIOS; };
 const verUsuario = (e) => String(e || '').endsWith(DOMINIO_USUARIOS) ? String(e).slice(0, -DOMINIO_USUARIOS.length) : e;
 // ---------- actualización automática: si hay versión nueva publicada, recarga sola
-const VERSION_APP = 20;
+const VERSION_APP = 21;
 (async () => {
   try {
     const v = Number((await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text())).trim());
@@ -940,6 +940,8 @@ const WA_LINEA = '━━━━━━━━━━━━━━━━';
 const WA_CABECERA = `🦇🧡🖤 *PEÑA VALENCIANISTA DE MURO* 🖤🧡🦇\n${WA_LINEA}`;
 const WA_PIE = `${WA_LINEA}\n🔥 *¡AMUNT VALENCIA!* 🔥`;
 const mayus = (t) => String(t || '').toUpperCase();
+const precioBonito = (n) => { const v = Number(n); return Number.isInteger(v) ? v + ' €' : v.toFixed(2).replace('.', ',') + ' €'; };
+const precioBusHabitual = () => { const v = Number(S.ajustes.precio_bus); return isFinite(v) && S.ajustes.precio_bus != null ? v : 15; };
 function textoBus(d) {
   const f = new Date(d.fecha);
   const dia = f.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -952,6 +954,7 @@ function textoBus(d) {
     `⏰ Partido: *${horaPartido}${/\d/.test(horaPartido) ? ' h' : ''}*\n\n` +
     `🚏 *SALIDA DEL AUTOBÚS*\n` +
     `👉 *${d.salida || '--:--'} h* · ${d.lugar}\n` +
+    (d.precio !== '' && d.precio != null ? `💶 Precio: *${precioBonito(d.precio)}* ida y vuelta\n` : '') +
     (d.extra ? `\n📌 ${d.extra}\n` : '') +
     `\n⏱️ _¡Puntualidad, que el autobús no espera!_\n` +
     `${WA_PIE}`;
@@ -965,7 +968,14 @@ ACC.avisoBus = (b) => {
       <div class="campo"><label>Hora de salida del autobús</label><input id="bus-salida" type="time" step="300"></div>
       ${conHora ? '' : '<div class="campo"><label>Hora del partido (aún sin confirmar)</label><input id="bus-hpart" type="time" step="300"></div>'}
       <div class="campo ancho"><label>Lugar de salida</label><input id="bus-lugar" value="${esc(LUGAR_BUS)}"></div>
-      <div class="campo ancho"><label>Algo más (opcional: precio, plazas, apuntarse…)</label><input id="bus-extra" placeholder="Ej.: Apuntaos antes del jueves. 10 € ida y vuelta."></div>
+      <div class="campo ancho"><label>Precio del viaje (ida y vuelta)</label>
+        <div class="precio-bus"><b id="bus-precio-txt">${esc(precioBonito(precioBusHabitual()))}</b>
+          <details id="bus-precio-det"><summary>✏️ Modificar precio del viaje</summary>
+            <div class="precio-edit"><input id="bus-precio" type="number" min="0" step="0.5" value="${precioBusHabitual()}" inputmode="decimal"> €
+              <label class="chk"><input type="checkbox" id="bus-precio-fijo"> Guardar como precio habitual</label>
+              <label class="chk"><input type="checkbox" id="bus-precio-no"> No poner precio en el mensaje</label></div>
+          </details></div></div>
+      <div class="campo ancho"><label>Algo más (opcional: plazas, hasta cuándo apuntarse…)</label><input id="bus-extra" placeholder="Ej.: Apuntaos antes del jueves en el bar."></div>
       <div class="campo ancho"><label>Así quedará el mensaje</label><textarea id="bus-txt" rows="17" readonly></textarea></div>
     </div>
     ${S.admin ? `<div class="form"><div class="campo ancho"><label>Enlace del grupo de WhatsApp de la peña (opcional)</label>
@@ -975,16 +985,24 @@ ACC.avisoBus = (b) => {
     <div class="acciones"><button class="btn gris" data-acc="cerrar">Cerrar</button><button class="btn gris" data-acc="copiarBus">Copiar</button>
       <button class="btn" data-acc="enviarBus">${S.ajustes.grupo_whatsapp ? 'Enviar al grupo' : 'Enviar por WhatsApp'}</button></div>`);
   const pintarTxt = () => {
-    $('#bus-txt').value = textoBus({ ...d, salida: $('#bus-salida').value, horaPartido: $('#bus-hpart')?.value || '', lugar: $('#bus-lugar').value.trim() || LUGAR_BUS, extra: $('#bus-extra').value.trim() });
+    const sinPrecio = $('#bus-precio-no').checked, pv = $('#bus-precio').value;
+    $('#bus-precio-txt').textContent = sinPrecio ? 'Sin precio en el mensaje' : (pv === '' ? '—' : precioBonito(pv));
+    $('#bus-txt').value = textoBus({ ...d, salida: $('#bus-salida').value, horaPartido: $('#bus-hpart')?.value || '', lugar: $('#bus-lugar').value.trim() || LUGAR_BUS, extra: $('#bus-extra').value.trim(), precio: sinPrecio || pv === '' ? null : Number(pv) });
   };
-  ['#bus-salida', '#bus-hpart', '#bus-lugar', '#bus-extra'].forEach((q) => $(q)?.addEventListener('input', pintarTxt));
+  ['#bus-salida', '#bus-hpart', '#bus-lugar', '#bus-extra', '#bus-precio'].forEach((q) => $(q)?.addEventListener('input', pintarTxt));
+  $('#bus-precio-no').addEventListener('change', pintarTxt);
   pintarTxt();
   $('#bus-salida').focus();
 };
 function busListo() {
   if (!$('#bus-salida').value) { aviso('Pon la hora de salida del autobús.', true); $('#bus-salida').focus(); return false; }
   const d = S._bus;
-  if (d && esVcfNombre(d.local)) sb.rpc('guardar_bus', { p_fecha: d.fecha, p_rival: d.visitante, p_salida: $('#bus-salida').value, p_lugar: $('#bus-lugar').value.trim() || LUGAR_BUS }).then(() => {});
+  const pv = $('#bus-precio').value, precio = $('#bus-precio-no').checked || pv === '' ? null : Number(pv);
+  if (precio != null && (!(precio >= 0) || precio > 500)) { aviso('El precio del viaje no es válido.', true); return false; }
+  if (d && esVcfNombre(d.local)) sb.rpc('guardar_bus', { p_fecha: d.fecha, p_rival: d.visitante, p_salida: $('#bus-salida').value, p_lugar: $('#bus-lugar').value.trim() || LUGAR_BUS, p_precio: precio }).then(() => {});
+  if ($('#bus-precio-fijo').checked && precio != null && precio !== precioBusHabitual()) {
+    sb.rpc('guardar_precio_bus', { p_precio: precio }).then(({ error }) => { if (!error) { S.ajustes.precio_bus = String(precio); aviso(`Precio habitual del viaje: ${precioBonito(precio)}.`); } });
+  }
   return true;
 }
 const esVcfNombre = (n) => /^valencia/i.test(String(n || '').trim());
