@@ -329,7 +329,7 @@
 <div id="justificante"></div>
 <script>
 // actualización automática de la página
-const VERSION_MIPENA = 21;
+const VERSION_MIPENA = 22;
 fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()).then(async (t) => {
   const v = Number(t.trim()); let ya = null; try { ya = sessionStorage.getItem('mp_recargado'); } catch { /* nada */ }
   if (v > VERSION_MIPENA && ya !== String(v)) { try { sessionStorage.setItem('mp_recargado', String(v)); } catch { /* nada */ } await fetch('mipena.html', { cache: 'reload' }).catch(() => {}); location.reload(); }
@@ -566,8 +566,7 @@ fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()
     if (d.grupo) {
       $('#c-pase').innerHTML = `<div class="num"><span>GRUPO</span><b>${d.grupo.num}</b></div>
         <div class="cuerpo"><div class="t">Tu pase de la peña</div>
-          ${d.pase ? `<div class="partido-t">${d.pase.escudo ? `<img src="${esc(d.pase.escudo)}" alt="">` : ''}vs ${esc(d.pase.rival)}</div><div class="f">${esc(fechaP(d.pase.fecha))}${d.pase.pasado ? ' · ya jugado' : ''}</div>` : '<div class="f" style="margin-top:6px">Tu grupo aún no tiene partido esta temporada.</div>'}
-          <details><summary>👥 Ver quién va (${d.grupo.personas.length})</summary><ol>${d.grupo.personas.map((n) => `<li>${esc(n)}</li>`).join('')}</ol></details></div>`;
+          ${d.pase ? `<div class="partido-t">${d.pase.escudo ? `<img src="${esc(d.pase.escudo)}" alt="">` : ''}vs ${esc(d.pase.rival)}</div><div class="f">${esc(fechaP(d.pase.fecha))}${d.pase.pasado ? ' · ya jugado' : ''}</div>` : '<div class="f" style="margin-top:6px">Tu grupo aún no tiene partido esta temporada.</div>'}</div>`;
     } else $('#c-pase').innerHTML = '<div class="num"><span>PASE</span><b>?</b></div><div class="cuerpo"><div class="t">Tu pase de la peña</div><div class="f" style="margin-top:6px">No te hemos encontrado en ningún grupo. Si es un error, díselo al tesorero.</div></div>';
 
     // liga
