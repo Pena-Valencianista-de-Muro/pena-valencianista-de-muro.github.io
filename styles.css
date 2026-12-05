@@ -389,3 +389,17 @@ body.modo-acceso.con-foto { animation: aparecer .8s ease; }
 .precio-edit .chk { display: flex; align-items: center; gap: 6px; font-weight: 400; font-size: 13.5px; width: 100%; }
 .form .campo .precio-edit label.chk { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 400; font-size: 13.5px; width: 100%; }
 .form .campo .precio-edit label.chk input { width: 18px; height: 18px; flex: none; margin: 0; accent-color: var(--naranja); }
+
+/* ===== Lista de socios (censo) ===== */
+.ficha-c .fc-cab{display:flex;gap:14px;align-items:center;margin-bottom:12px}
+.ficha-c .fc-num{min-width:58px;height:58px;border-radius:16px;background:linear-gradient(135deg,#f39200,#d97a00);color:#fff;font-weight:800;font-size:1.5rem;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 16px rgba(243,146,0,.35)}
+.ficha-c .fc-datos{display:grid;grid-template-columns:110px 1fr;gap:6px 12px;margin:0 0 12px}
+.ficha-c .fc-datos dt{color:var(--suave,#777);font-size:.85rem}
+.ficha-c .fc-datos dd{margin:0}
+.fc-edit{margin-top:10px;border-top:1px solid var(--borde,#ddd);padding-top:10px}
+.fc-edit summary{cursor:pointer;font-weight:600;margin-bottom:8px}
+@media (max-width:640px){#censo-tabla td:nth-child(4),#censo-tabla th:nth-child(4),#censo-tabla td:nth-child(5),#censo-tabla th:nth-child(5){display:none}}
+.etq.e-Metal{background:#fff1dc;color:#a35a00}
+body.oscuro .etq.e-Metal{background:#4a3210;color:#ffc46b}
+details.fuera-lista{display:block}
+details.fuera-lista summary{cursor:pointer}

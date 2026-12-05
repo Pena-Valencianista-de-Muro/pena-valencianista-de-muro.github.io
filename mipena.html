@@ -8,6 +8,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#0b0b0b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Mi peña">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Mi peña · Peña Valencianista de Muro</title>
   <link rel="manifest" href="mipena.webmanifest">
   <link rel="icon" href="icono-192.png">
@@ -206,6 +210,16 @@
     #entrar:not(.oculto) .caja { animation: subir .5s cubic-bezier(.2,.7,.2,1) both; }
     header img { animation: rebote .6s ease both; }
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .revela { opacity: 1; transform: none; } }
+    .instalar { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.55); display: flex; align-items: flex-end; justify-content: center; animation: aparecer .25s ease; }
+    .inst-caja { background: #fff; width: 100%; max-width: 520px; border-radius: 26px 26px 0 0; padding: 26px 22px calc(22px + env(safe-area-inset-bottom)); text-align: center; animation: subir .35s cubic-bezier(.2,.7,.2,1); }
+    .inst-ico { width: 84px; height: 84px; border-radius: 22px; box-shadow: 0 8px 24px rgba(0,0,0,.25); animation: rebote .6s ease .1s both; }
+    .inst-caja h3 { font-size: 20px; margin: 14px 0 6px; }
+    .inst-txt { color: #555; font-size: 15px; margin: 0 0 6px; }
+    .inst-pasos { text-align: left; font-size: 15.5px; line-height: 1.6; margin: 14px 0 0; padding-left: 22px; }
+    .inst-pasos li { margin-bottom: 8px; }
+    .ico-comp { display: inline-block; background: #eef3ff; border-radius: 6px; padding: 0 5px; }
+    .flecha-ios { font-size: 30px; animation: bus 1s ease-in-out infinite; transform-origin: center; }
+    .boton-inst { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; background: #111; color: #fff; border: 0; border-radius: 16px; padding: 14px; font: inherit; font-weight: 800; font-size: 15px; cursor: pointer; }
     .salir2 { display: block; margin: 8px auto 0; background: none; border: 0; color: #999; font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
     @media print { body > *:not(#justificante) { display: none !important; } #justificante { display: block !important; font-family: Arial, sans-serif; } }
   </style>
@@ -267,6 +281,7 @@
       </div>
       <div class="titulo-z">Noticias del Valencia</div>
       <div class="carrusel revela" id="c-noticias"></div>
+      <button class="boton-inst oculto" id="b-inst-panel">📲 Instalar «Mi peña» en el móvil</button>
       <button class="salir2" id="b-salir">Salir de mi página en este móvil</button>
     </div>
   </section>
@@ -326,10 +341,28 @@
   <button data-ir-sec="c-pase"><span>🎟</span>Pase</button>
   <button data-ir-sec="sec-gestiones"><span>⚙️</span>Gestiones</button>
 </nav>
+<div class="instalar oculto" id="instalar">
+  <div class="inst-caja">
+    <img src="icono-192.png" alt="" class="inst-ico">
+    <h3>Instala «Mi peña» en tu móvil</h3>
+    <p class="inst-txt">Tendrás el escudo en la pantalla de inicio y entrarás con un toque, como una app.</p>
+    <div id="inst-android"><button class="btn principal" id="b-instalar">📲 Instalar Mi peña</button></div>
+    <div id="inst-ios" class="oculto">
+      <ol class="inst-pasos">
+        <li>Pulsa el botón <b>Compartir</b> <span class="ico-comp">⬆️</span> de abajo de Safari</li>
+        <li>Baja y elige <b>«Añadir a pantalla de inicio»</b> ➕</li>
+        <li>Pulsa <b>«Añadir»</b> arriba a la derecha</li>
+      </ol>
+      <div class="flecha-ios">👇</div>
+    </div>
+    <div id="inst-otro" class="oculto"><p class="inst-txt">Abre el menú del navegador <b>⋮</b> y elige <b>«Añadir a pantalla de inicio»</b> o <b>«Instalar aplicación»</b>.</p></div>
+    <button class="salir" id="b-inst-luego">Ahora no</button>
+  </div>
+</div>
 <div id="justificante"></div>
 <script>
 // actualización automática de la página
-const VERSION_MIPENA = 22;
+const VERSION_MIPENA = 24;
 fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()).then(async (t) => {
   const v = Number(t.trim()); let ya = null; try { ya = sessionStorage.getItem('mp_recargado'); } catch { /* nada */ }
   if (v > VERSION_MIPENA && ya !== String(v)) { try { sessionStorage.setItem('mp_recargado', String(v)); } catch { /* nada */ } await fetch('mipena.html', { cache: 'reload' }).catch(() => {}); location.reload(); }
@@ -398,7 +431,7 @@ fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()
     const err = $('#err-telefono'); err.style.display = 'none';
     const r = await llamar({ accion: 'telefono', telefono: $('#t-movil').value });
     if (r.error) { err.textContent = r.error; err.style.display = 'block'; return; }
-    info.tieneTelefono = true; ir('menu');
+    info.tieneTelefono = true; ir('menu'); ofrecerInstalar();
   });
 
   // ---------- IBAN
@@ -476,6 +509,44 @@ fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()
       <p style="margin-top:30px;color:#555">Emitido el ${new Date().toLocaleDateString('es-ES')} desde la página «Mi peña».</p></div>`;
     setTimeout(() => window.print(), 50);
   };
+
+  // ---------- instalar como app
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  let avisoInstalar = null;
+  const ua = navigator.userAgent || '';
+  const esIOS = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const esMovil = esIOS || /android|mobile/i.test(ua);
+  const instalada = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); avisoInstalar = e; actualizarBotonInstalar(); });
+  window.addEventListener('appinstalled', () => { cerrarInstalar(); try { localStorage.setItem('mp_instalada', '1'); } catch { /* nada */ } actualizarBotonInstalar(); });
+  function puedeInstalar() { return esMovil && !instalada(); }
+  function actualizarBotonInstalar() { const b = $('#b-inst-panel'); if (b) b.classList.toggle('oculto', !puedeInstalar()); }
+  function abrirInstalar() {
+    if (!puedeInstalar()) return;
+    $('#inst-android').classList.toggle('oculto', esIOS || !avisoInstalar);
+    $('#inst-ios').classList.toggle('oculto', !esIOS);
+    $('#inst-otro').classList.toggle('oculto', esIOS || !!avisoInstalar);
+    $('#instalar').classList.remove('oculto');
+  }
+  function cerrarInstalar() { $('#instalar').classList.add('oculto'); }
+  $('#b-instalar').addEventListener('click', async () => {
+    if (!avisoInstalar) return;
+    avisoInstalar.prompt();
+    const r = await avisoInstalar.userChoice.catch(() => null);
+    avisoInstalar = null;
+    if (r && r.outcome === 'accepted') { cerrarInstalar(); try { localStorage.setItem('mp_instalada', '1'); } catch { /* nada */ } }
+    actualizarBotonInstalar();
+  });
+  $('#b-inst-luego').addEventListener('click', () => { cerrarInstalar(); try { localStorage.setItem('mp_inst_vista', String(Date.now())); } catch { /* nada */ } });
+  $('#instalar').addEventListener('click', (e) => { if (e.target.id === 'instalar') cerrarInstalar(); });
+  $('#b-inst-panel').addEventListener('click', abrirInstalar);
+  function ofrecerInstalar() {
+    actualizarBotonInstalar();
+    if (!puedeInstalar()) return;
+    let vista = 0, ya = false; try { vista = Number(localStorage.getItem('mp_inst_vista') || 0); ya = localStorage.getItem('mp_instalada') === '1'; } catch { /* nada */ }
+    if (ya || Date.now() - vista < 3 * 86400000) return; // si dijo «Ahora no», no insistimos hasta dentro de 3 días
+    setTimeout(abrirInstalar, avisoInstalar || esIOS ? 1200 : 2500);
+  }
 
   // ---------- foto del socio
   function pintarFoto() {
@@ -590,6 +661,7 @@ fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()
     if (d.error) { if (d.salir) { guardado.quitar(); token = ''; } ir('entrar'); if (d.salir) { const e = $('#err-entrar'); e.textContent = d.error; e.style.display = 'block'; } return; }
     info = d; pintar();
     ir(!d.tieneTelefono ? 'telefono' : 'menu');
+    if (d.tieneTelefono) ofrecerInstalar();
   }
   if (token) cargar().catch(() => { $('#cargando').textContent = 'No se ha podido cargar. Comprueba la conexión.'; });
   else ir('entrar');

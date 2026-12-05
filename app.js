@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import {
   ESTADOS, esc, limpiarIban, ibanValido, ibanBonito, mascara, idAcreedor, eur, fecha, fechaHora, hoyIso, sello,
   xmlSepa, csv, urlWhatsapp, siguienteTemporada, nombrePila,
-} from './util.js?v=22';
+} from './util.js?v=24';
 
 const SUPABASE_URL = 'https://ejxdgyrffengmkmpuvjh.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVqeGRneXJmZmVuZ21rbXB1dmpoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyODA0NjEsImV4cCI6MjExMTg1NjQ2MX0.m6wO0dhs46PGZoP1Ho21FmxE-enRTH2XTrC2AMUcwIQ';
@@ -101,7 +101,7 @@ async function cargar() {
   const q = (t, sel = '*') => sb.from(t).select(sel).range(0, 9999);
   const peticiones = [q('socios'), q('temporadas'), q('cuotas'), q('bancos'), sb.from('config').select('*').eq('id', 1).maybeSingle(),
     q('abonos'), q('perfiles'), sb.from('historial').select('*').order('fecha', { ascending: false }).limit(500),
-    sb.from('remesas').select('*').order('fecha', { ascending: false }).limit(200)];
+    sb.from('remesas').select('*').order('fecha', { ascending: false }).limit(200), q('censo')];
   if (S.admin) peticiones.push(q('socios_privado'), q('abonos_privado'), sb.from('solicitudes').select('*').eq('estado', 'pendiente').order('fecha'));
   const r = await Promise.all(peticiones);
   const err = r.find((x) => x.error);
@@ -109,14 +109,15 @@ async function cargar() {
   [S.socios, S.temporadas, S.cuotas, S.bancos] = [r[0].data, r[1].data, r[2].data, r[3].data];
   S.config = r[4].data || {};
   S.abonos = r[5].data; S.perfiles = r[6].data; S.historial = r[7].data; S.remesas = r[8].data;
+  S.censo = (r[9].data || []).sort((a, b) => a.num - b.num);
   S.socios.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   S.temporadas.sort((a, b) => a.nombre.localeCompare(b.nombre));
   S.abonos.sort((a, b) => a.id - b.id);
   S.priv = {}; S.pins = {};
   if (S.admin) {
-    for (const p of r[9].data) S.priv[p.num] = p;
-    for (const p of r[10].data) S.pins[p.abono_id] = p.pin;
-    S.solicitudes = r[11].data || [];
+    for (const p of r[10].data) S.priv[p.num] = p;
+    for (const p of r[11].data) S.pins[p.abono_id] = p.pin;
+    S.solicitudes = r[12].data || [];
     const al = await sb.from('solicitudes_alta').select('*').eq('estado', 'pendiente').order('creado');
     S.altas = al.data || [];
     const ge = await sb.from('solicitudes_gestion').select('*').eq('estado', 'pendiente').order('creado');
@@ -181,6 +182,7 @@ function ir(v) { if (location.hash !== '#' + v) location.hash = v; else pintar()
 window.addEventListener('hashchange', () => pintar());
 const ICONOS = {
   inicio: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+  censo: '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1.2"/><circle cx="4" cy="12" r="1.2"/><circle cx="4" cy="18" r="1.2"/>',
   socios: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.8c1.6.8 2.7 2.5 3 5.2"/>',
   temporada: '<rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><path d="m8.5 14.5 2.2 2.2 4.8-4.7"/>',
   partidos: '<circle cx="12" cy="12" r="9"/><path d="m12 7 4 3-1.5 4.6h-5L8 10z"/><path d="M12 7V3M16 10l3.8-1.3M14.5 14.6l2.4 3.4M9.5 14.6 7.1 18M8 10 4.2 8.7"/>',
@@ -212,7 +214,8 @@ function pintarMenu(v) {
   $('#menu').innerHTML = `
     ${item('inicio', 'Inicio')}
     <div class="m-grupo">Gestión</div>
-    ${item('socios', 'Socios', S.admin ? S.altas.length + S.gestiones.length : 0)}
+    ${item('censo', 'Lista de socios')}
+    ${item('socios', 'Domiciliados', S.admin ? S.altas.length + S.gestiones.length : 0)}
     ${item('temporada', 'Temporada')}
     ${item('devueltos', 'Devueltos', devs)}
     ${S.admin ? item('remesa', 'Remesa') : ''}
@@ -310,7 +313,7 @@ const DOMINIO_USUARIOS = '@pvmuro.local';
 const aCorreo = (u) => { const t = String(u || '').trim().toLowerCase(); return t.includes('@') ? t : t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9._-]/g, '') + DOMINIO_USUARIOS; };
 const verUsuario = (e) => String(e || '').endsWith(DOMINIO_USUARIOS) ? String(e).slice(0, -DOMINIO_USUARIOS.length) : e;
 // ---------- actualización automática: si hay versión nueva publicada, recarga sola
-const VERSION_APP = 22;
+const VERSION_APP = 24;
 (async () => {
   try {
     const v = Number((await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text())).trim());
@@ -1059,7 +1062,7 @@ VISTAS.socios = () => {
   return `${S.admin ? `<div class="alerta" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">📝 <span style="flex:1">${S.altas.length ? `<b>${S.altas.length} solicitud(es) de alta</b> esperando revisión.` : 'Los nuevos socios pueden darse de alta ellos mismos con el formulario.'}</span>
       ${S.altas.length ? '<button class="btn mini" data-acc="verAltas">Revisar solicitudes</button>' : ''}
       ${S.gestiones.length ? `<button class="btn mini" data-acc="verGestiones">Revisar ${S.gestiones.length} petición(es)</button>` : ''}<button class="btn mini gris" data-acc="formularioAlta">Enviar formulario por WhatsApp</button><button class="btn mini" data-acc="enviarMiPena">📲 Enviar «Mi peña» al grupo</button></div>` : ''}
-  <div class="barra">${volver}<h1>Socios</h1>
+  <div class="barra">${volver}<h1>Socios domiciliados</h1>
     <input type="search" class="buscador" placeholder="Buscar por nombre o nº" value="${esc(S.busca)}" data-tecleo="buscar">
     <select class="celda" data-cambio="filtroSocios">
       ${['activos', 'bajas', 'todos'].map((f) => `<option value="${f}" ${S.filtroSocios === f ? 'selected' : ''}>${f[0].toUpperCase() + f.slice(1)}</option>`).join('')}
@@ -2195,6 +2198,8 @@ ACC.copiaExcel = async () => {
   const hoja = (nombre, filas) => X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(filas), nombre);
   hoja('Socios', [['Nº', 'Nombre', 'IBAN', 'Teléfono', 'Email', 'Ref. mandato', 'Fecha firma', 'Alta', 'Activo', 'Baja', 'Observaciones'],
     ...S.socios.map((s) => { const p = S.priv[s.num] || {}; return [s.num, s.nombre, p.iban || '', p.telefono || '', p.email || '', s.mandato_ref || '', s.mandato_fecha || '', s.alta_temporada || '', s.activo ? 'Sí' : 'No', s.baja_temporada || '', s.observaciones || '']; })]);
+  hoja('Lista de socios', [['Nº', 'Antigüedad', 'Nombre', 'DNI', 'Dirección', 'Población', 'Teléfono', 'Niño', 'Pago', 'Baja', 'Notas'],
+    ...S.censo.map((c) => [c.num, c.antiguedad ?? '', c.nombre, c.dni || '', c.direccion || '', c.poblacion || '', c.telefono || '', c.nino ? 'Sí' : '', pagoCenso(c) === 'banco' ? 'Banco' : 'Metálico', c.baja ? 'Sí' : '', c.notas || ''])]);
   for (const t of S.temporadas) {
     hoja(t.nombre, [['Nº', 'Socio', 'Personas', 'Importe', 'Estado', 'Observaciones'],
       ...cuotasDe(t.nombre).map((c) => { const s = socio(c.socio_num); return [s.num, s.nombre, c.personas, importe(c), c.estado, c.observaciones || '']; })
@@ -2209,3 +2214,142 @@ ACC.copiaExcel = async () => {
 };
 
 arrancar();
+
+// ======================================================================= LISTA COMPLETA DE SOCIOS (censo)
+S.censo = S.censo || []; S.buscaCenso = ''; S.filtroCenso = 'todos'; S.pobCenso = '';
+const pagoCenso = (c) => { const s = c.socio_num ? socio(c.socio_num) : null; return s && s.activo ? 'banco' : 'metalico'; };
+const telLimpio = (t) => String(t || '').replace(/\D/g, '');
+const esMovil = (t) => /^[67]\d{8}$/.test(telLimpio(t));
+function filasCenso() {
+  const b = S.buscaCenso.toLowerCase().trim(), bn = b.replace(/\s/g, '');
+  return S.censo.filter((c) => {
+    if (c.baja && S.filtroCenso !== 'bajas') return false;
+    if (S.filtroCenso === 'bajas' && !c.baja) return false;
+    if (S.filtroCenso === 'banco' && pagoCenso(c) !== 'banco') return false;
+    if (S.filtroCenso === 'metalico' && pagoCenso(c) !== 'metalico') return false;
+    if (S.filtroCenso === 'ninos' && !c.nino) return false;
+    if (S.filtroCenso === 'sintel' && c.telefono) return false;
+    if (S.pobCenso && c.poblacion !== S.pobCenso) return false;
+    if (!b) return true;
+    return c.nombre.toLowerCase().includes(b) || String(c.num) === b || String(c.antiguedad) === b ||
+      (bn.length > 2 && (telLimpio(c.telefono).includes(bn) || String(c.dni || '').toLowerCase().replace(/\W/g, '').includes(bn.replace(/\W/g, '')))) ||
+      String(c.direccion || '').toLowerCase().includes(b) || String(c.poblacion || '').toLowerCase().includes(b);
+  });
+}
+function tablaCenso() {
+  const lista = filasCenso();
+  const filas = lista.map((c) => {
+    const pg = pagoCenso(c);
+    return `<tr class="clic ${c.baja ? 'baja' : ''}" data-acc="verCenso" data-num="${c.num}">
+      <td class="num"><b>${c.num}</b></td><td class="num">${c.antiguedad ?? ''}</td>
+      <td><b>${esc(c.nombre)}</b>${c.nino ? ' <span class="etq e-Pendiente">niño</span>' : ''}${c.notas ? `<div class="nota peq">${esc(c.notas)}</div>` : ''}</td>
+      <td class="mono">${esc(c.dni || '')}</td><td>${esc(c.direccion || '')}</td><td>${esc(c.poblacion || '')}</td>
+      <td class="mono">${esc(c.telefono || '')}</td>
+      <td>${pg === 'banco' ? '<span class="etq e-Cobrado">🏦 Banco</span>' : '<span class="etq e-Metal">💶 Metálico</span>'}</td></tr>`;
+  }).join('');
+  return `<div class="nota" style="margin:6px 0">${lista.length} de ${S.censo.filter((c) => !c.baja).length} socios</div>
+    <div class="tabla-env"><table><thead><tr><th class="num" data-orden>Nº</th><th class="num" data-orden title="Número por antigüedad">Antig.</th><th data-orden>Nombre</th><th>DNI</th><th>Dirección</th><th data-orden>Población</th><th>Teléfono</th><th data-orden>Pago</th></tr></thead>
+    <tbody>${filas || '<tr><td colspan="8">Nadie coincide con la búsqueda.</td></tr>'}</tbody></table></div>`;
+}
+VISTAS.censo = () => {
+  const vivos = S.censo.filter((c) => !c.baja);
+  const banco = vivos.filter((c) => pagoCenso(c) === 'banco').length;
+  const ninos = vivos.filter((c) => c.nino).length;
+  const enLista = new Set(S.censo.map((c) => c.socio_num).filter(Boolean));
+  const fuera = S.socios.filter((s) => s.activo && !enLista.has(s.num));
+  const pobs = [...new Set(vivos.map((c) => c.poblacion).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
+  const huecos = [];
+  const max = Math.max(0, ...S.censo.map((c) => c.num));
+  for (let i = 1; i <= max; i++) if (!S.censo.some((c) => c.num === i)) huecos.push(i);
+  const filtros = [['todos', 'Todos'], ['banco', '🏦 Banco'], ['metalico', '💶 Metálico'], ['ninos', 'Niños'], ['sintel', 'Sin teléfono'], ['bajas', 'Bajas']];
+  return `<div class="barra">${volver}<h1>Lista de socios</h1>
+    <input type="search" class="buscador" id="busca-censo" placeholder="Buscar nombre, nº, DNI, teléfono, calle…" value="${esc(S.buscaCenso)}" data-tecleo="buscaCenso">
+    <select class="celda" data-cambio="pobCenso"><option value="">Todas las poblaciones</option>${pobs.map((p) => `<option ${S.pobCenso === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>
+    ${S.admin ? '<button class="btn" data-acc="nuevoCenso">+ Añadir socio</button>' : ''}
+    <button class="btn gris" data-acc="imprimirCenso">🖨 Imprimir</button></div>
+  <div class="kpis">
+    <div class="kpi"><div class="et">Socios</div><div class="val">${vivos.length}</div></div>
+    <div class="kpi"><div class="et">🏦 Por banco</div><div class="val">${banco}</div></div>
+    <div class="kpi"><div class="et">💶 En metálico</div><div class="val">${vivos.length - banco}</div></div>
+    <div class="kpi"><div class="et">Niños</div><div class="val">${ninos}</div></div>
+  </div>
+  ${fuera.length ? `<details class="alerta fuera-lista"><summary>⚠️ <b>${fuera.length} domiciliado(s) pagan por banco pero no están en la lista</b> (pulsa para verlos)</summary><div style="margin-top:6px">${fuera.map((s) => esc(s.nombre)).join(' · ')}</div>${S.admin ? '<div class="nota" style="margin-top:6px">Si siguen siendo socios, añádelos con «+ Añadir socio» y elige su nombre en «Domiciliado».</div>' : ''}</details>` : ''}
+  ${huecos.length ? `<p class="nota">Números sin nadie en la lista: ${huecos.join(', ')}.</p>` : ''}
+  <div class="chips">${filtros.map(([k, t]) => `<button class="chip ${S.filtroCenso === k ? 'activo' : ''}" data-acc="filtroCenso" data-f="${k}">${t}</button>`).join('')}</div>
+  <p class="nota">«Banco» = paga por remesa (está en Socios domiciliados). El resto paga en metálico. Pulsa en un socio para ver su ficha.</p>
+  <div id="censo-tabla">${tablaCenso()}</div>`;
+};
+TECLEO.buscaCenso = (el) => { S.buscaCenso = el.value; $('#censo-tabla').innerHTML = tablaCenso(); };
+CAMBIO.pobCenso = (el) => { S.pobCenso = el.value; pintar(); };
+ACC.filtroCenso = (el) => { S.filtroCenso = el.dataset.f; pintar(); };
+function formCenso(c = {}) {
+  const opts = S.socios.slice().sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+    .map((s) => `<option value="${s.num}" ${c.socio_num === s.num ? 'selected' : ''}>${esc(s.nombre)}${s.activo ? '' : ' (baja banco)'}</option>`).join('');
+  const sig = Math.max(0, ...S.censo.map((x) => x.num)) + 1, sigA = Math.max(0, ...S.censo.map((x) => x.antiguedad || 0)) + 1;
+  return `<div class="form">
+    <div class="campo"><label>Nº de socio</label><input id="c-num" type="number" min="1" value="${c.num ?? sig}" ${c.num ? 'disabled' : ''}></div>
+    <div class="campo"><label>Nº por antigüedad</label><input id="c-ant" type="number" min="1" value="${c.antiguedad ?? sigA}"></div>
+    <div class="campo ancho"><label>Nombre y apellidos</label><input id="c-nom" value="${esc(c.nombre || '')}"></div>
+    <div class="campo"><label>DNI</label><input id="c-dni" value="${esc(c.dni || '')}"></div>
+    <div class="campo"><label>Teléfono</label><input id="c-tel" inputmode="tel" value="${esc(c.telefono || '')}"></div>
+    <div class="campo ancho"><label>Dirección</label><input id="c-dir" value="${esc(c.direccion || '')}"></div>
+    <div class="campo"><label>Población</label><input id="c-pob" value="${esc(c.poblacion || 'MURO')}"></div>
+    <div class="campo"><label class="chk"><input type="checkbox" id="c-nino" ${c.nino ? 'checked' : ''}> Es niño</label></div>
+    <div class="campo ancho"><label>Domiciliado (paga por banco)</label><select id="c-soc"><option value="">— No, paga en metálico —</option>${opts}</select></div>
+    <div class="campo ancho"><label>Notas</label><textarea id="c-notas" rows="2">${esc(c.notas || '')}</textarea></div>
+  </div>`;
+}
+ACC.verCenso = (el) => {
+  const c = S.censo.find((x) => x.num === Number(el.dataset.num));
+  if (!c) return;
+  const s = c.socio_num ? socio(c.socio_num) : null, pg = pagoCenso(c), t = telLimpio(c.telefono);
+  const lectura = `<div class="ficha-c">
+    <div class="fc-cab"><div class="fc-num">${c.num}</div><div><h2 style="margin:0">${esc(c.nombre)}</h2>
+      <div class="nota">Nº ${c.antiguedad ?? '—'} por antigüedad${c.nino ? ' · niño' : ''}${c.baja ? ' · <b>de baja</b>' : ''}</div></div></div>
+    <dl class="fc-datos"><dt>DNI</dt><dd class="mono">${esc(c.dni || '—')}</dd><dt>Dirección</dt><dd>${esc(c.direccion || '—')}</dd>
+      <dt>Población</dt><dd>${esc(c.poblacion || '—')}</dd><dt>Teléfono</dt><dd class="mono">${esc(c.telefono || '—')}</dd>
+      <dt>Pago</dt><dd>${pg === 'banco' ? `🏦 Banco (domiciliado nº ${s.num})` : '💶 Metálico'}${s && !s.activo ? ' · domiciliación de baja' : ''}</dd>
+      ${c.notas ? `<dt>Notas</dt><dd>${esc(c.notas)}</dd>` : ''}</dl>
+    <div class="acciones" style="justify-content:flex-start">
+      ${t ? `<a class="btn gris" href="tel:${t}">📞 Llamar</a>` : ''}
+      ${esMovil(t) ? `<a class="btn gris" href="https://api.whatsapp.com/send?phone=34${t}" target="_blank" rel="noopener">💬 WhatsApp</a>` : ''}
+      ${s ? `<button class="btn gris" data-acc="editarSocio" data-num="${s.num}">Ver ficha bancaria</button>` : ''}</div></div>`;
+  abrirModal(`${lectura}${S.admin ? `<details class="fc-edit"><summary>✏️ Modificar datos</summary>${formCenso(c)}
+    <div class="acciones">${c.baja ? `<button class="btn gris" data-acc="bajaCenso" data-num="${c.num}" data-v="0">Volver a dar de alta</button>` : `<button class="btn gris" data-acc="bajaCenso" data-num="${c.num}" data-v="1">Dar de baja</button>`}
+    <button class="btn" data-acc="guardarCenso" data-num="${c.num}">Guardar cambios</button></div></details>` : ''}
+    <div class="acciones"><button class="btn gris" data-acc="cerrar">Cerrar</button></div>`);
+};
+ACC.nuevoCenso = () => abrirModal(`<h2>Añadir socio a la lista</h2>${formCenso()}
+  <div class="acciones"><button class="btn gris" data-acc="cerrar">Cancelar</button><button class="btn" data-acc="guardarCenso">Guardar</button></div>`);
+ACC.guardarCenso = async (b) => {
+  const nuevo = !b.dataset.num;
+  const num = Number(nuevo ? val('c-num') : b.dataset.num);
+  const nombre = val('c-nom').toUpperCase().replace(/\s+/g, ' ').trim();
+  if (!num || num < 1) return aviso('Pon un nº de socio.', true);
+  if (!nombre) return aviso('Falta el nombre.', true);
+  if (nuevo && S.censo.some((c) => c.num === num)) return aviso(`El nº ${num} ya lo tiene ${S.censo.find((c) => c.num === num).nombre}.`, true);
+  const fila = { num, antiguedad: Number(val('c-ant')) || null, nombre, dni: val('c-dni').toUpperCase() || null, telefono: val('c-tel') || null,
+    direccion: val('c-dir').toUpperCase() || null, poblacion: val('c-pob').toUpperCase() || null, nino: $('#c-nino').checked,
+    socio_num: Number(val('c-soc')) || null, notas: val('c-notas') || null };
+  b.disabled = true;
+  const r = nuevo ? await sb.from('censo').insert(fila) : await sb.from('censo').update(fila).eq('num', num);
+  b.disabled = false;
+  if (r.error) return fallo(r.error);
+  const i = S.censo.findIndex((c) => c.num === num);
+  if (i >= 0) S.censo[i] = { ...S.censo[i], ...fila }; else { S.censo.push(fila); S.censo.sort((a, c) => a.num - c.num); }
+  cerrarModal(); pintar(); aviso(nuevo ? `${nombre} añadido con el nº ${num}.` : 'Datos guardados.');
+};
+ACC.bajaCenso = async (b) => {
+  const num = Number(b.dataset.num), v = b.dataset.v === '1';
+  const c = S.censo.find((x) => x.num === num);
+  if (v && !(await confirmar(`¿Dar de baja a ${c.nombre} de la lista? (Si paga por banco, dale de baja también en Domiciliados.)`))) return;
+  const r = await sb.from('censo').update({ baja: v }).eq('num', num);
+  if (r.error) return fallo(r.error);
+  c.baja = v; cerrarModal(); pintar(); aviso(v ? 'Dado de baja.' : 'Vuelve a estar de alta.');
+};
+ACC.imprimirCenso = () => {
+  const lista = filasCenso();
+  imprimir(`<div class="doc"><h1>LISTA DE SOCIOS</h1><div class="sub">${esc(S.config.nombre_pena || 'Peña Valencianista de Muro')} · ${new Date().toLocaleDateString('es-ES')} · ${lista.length} socios</div>
+    <table><thead><tr><th>Nº</th><th>Antig.</th><th>Nombre y apellidos</th><th>DNI</th><th>Dirección</th><th>Teléfono</th><th>Población</th><th>Pago</th></tr></thead><tbody>
+    ${lista.map((c) => `<tr><td>${c.num}</td><td>${c.antiguedad ?? ''}</td><td>${esc(c.nombre)}${c.nino ? ' (niño)' : ''}</td><td>${esc(c.dni || '')}</td><td>${esc(c.direccion || '')}</td><td>${esc(c.telefono || '')}</td><td>${esc(c.poblacion || '')}</td><td>${pagoCenso(c) === 'banco' ? 'Banco' : 'Metálico'}</td></tr>`).join('')}</tbody></table></div>`);
+};
