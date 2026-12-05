@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import {
   ESTADOS, esc, limpiarIban, ibanValido, ibanBonito, mascara, idAcreedor, eur, fecha, fechaHora, hoyIso, sello,
   xmlSepa, csv, urlWhatsapp, siguienteTemporada, nombrePila,
-} from './util.js?v=24';
+} from './util.js?v=25';
 
 const SUPABASE_URL = 'https://ejxdgyrffengmkmpuvjh.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVqeGRneXJmZmVuZ21rbXB1dmpoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyODA0NjEsImV4cCI6MjExMTg1NjQ2MX0.m6wO0dhs46PGZoP1Ho21FmxE-enRTH2XTrC2AMUcwIQ';
@@ -313,7 +313,7 @@ const DOMINIO_USUARIOS = '@pvmuro.local';
 const aCorreo = (u) => { const t = String(u || '').trim().toLowerCase(); return t.includes('@') ? t : t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9._-]/g, '') + DOMINIO_USUARIOS; };
 const verUsuario = (e) => String(e || '').endsWith(DOMINIO_USUARIOS) ? String(e).slice(0, -DOMINIO_USUARIOS.length) : e;
 // ---------- actualización automática: si hay versión nueva publicada, recarga sola
-const VERSION_APP = 24;
+const VERSION_APP = 25;
 (async () => {
   try {
     const v = Number((await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text())).trim());
@@ -780,7 +780,7 @@ function vistaPartidoPena(p) {
       <div class="kpi"><div class="et">Personas</div><div class="val">${personas.length}</div><div class="sub">de ${abs.length} pases</div></div>
       <div class="kpi"><div class="et">Pases libres</div><div class="val">${libres}</div><div class="sub">${libres ? 'puedes darlos a quien quieras' : 'no sobra ninguno'}</div></div></div>
     ${personas.length > abs.length ? `<div class="alerta roja">El grupo tiene ${personas.length} personas y solo hay ${abs.length} pases.</div>` : ''}
-    <div class="barra"><button class="btn" data-acc="copiarPases" data-id="${p.id}">Copiar lista para el grupo de WhatsApp</button>
+    <div class="barra"><button class="btn" data-acc="copiarPases" data-id="${p.id}">💬 Enviar lista por WhatsApp</button>
       <button class="btn gris" data-acc="avisoBus" data-l="Valencia" data-v="${esc(p.rival)}" data-f="${esc(p.fecha)}">🚌 Aviso autobús</button>${borrar}</div>
     <div class="tabla-env"><table><thead><tr><th class="num">#</th><th>Persona</th><th></th></tr></thead><tbody>${filas}${filasExtra}</tbody></table></div>`}`;
 }
@@ -830,8 +830,7 @@ ACC.copiarPases = async (b) => {
     `👥 *Van al partido:*\n${lista.join('\n')}\n\n` +
     (p.bus_salida ? `🚌 Autobús: *${p.bus_salida} h* · ${p.bus_lugar || LUGAR_BUS}\n\n` : '') +
     `${WA_PIE}`;
-  try { await navigator.clipboard.writeText(txt); aviso('Lista copiada. Pégala en el grupo de WhatsApp.'); }
-  catch { abrirModal(`<h2>Lista de pases</h2><textarea rows="18" style="width:100%">${esc(txt)}</textarea>`); }
+  enviarWhatsApp(txt);
 };
 ACC.verGrupo = (b) => {
   const g = grupo(Number(b.dataset.n));
@@ -981,12 +980,9 @@ ACC.avisoBus = (b) => {
       <div class="campo ancho"><label>Algo más (opcional: plazas, hasta cuándo apuntarse…)</label><input id="bus-extra" placeholder="Ej.: Apuntaos antes del jueves en el bar."></div>
       <div class="campo ancho"><label>Así quedará el mensaje</label><textarea id="bus-txt" rows="17" readonly></textarea></div>
     </div>
-    ${S.admin ? `<div class="form"><div class="campo ancho"><label>Enlace del grupo de WhatsApp de la peña (opcional)</label>
-      <input id="bus-grupo" value="${esc(S.ajustes.grupo_whatsapp || '')}" placeholder="https://chat.whatsapp.com/…"></div></div>` : ''}
-    <p class="nota">${S.ajustes.grupo_whatsapp ? '«Enviar al grupo» copia el mensaje y abre el grupo de la peña: solo tienes que pegar (Ctrl+V) y enviar.'
-      : 'WhatsApp no deja que una web envíe sola a un grupo. «Enviar por WhatsApp» abre WhatsApp con el mensaje escrito y eliges el grupo.'}</p>
+    <p class="nota">«Enviar por WhatsApp» abre WhatsApp con el mensaje <b>ya escrito</b>: eliges el grupo de la peña y pulsas enviar ➤.</p>
     <div class="acciones"><button class="btn gris" data-acc="cerrar">Cerrar</button><button class="btn gris" data-acc="copiarBus">Copiar</button>
-      <button class="btn" data-acc="enviarBus">${S.ajustes.grupo_whatsapp ? 'Enviar al grupo' : 'Enviar por WhatsApp'}</button></div>`);
+      <button class="btn" data-acc="enviarBus">💬 Enviar por WhatsApp</button></div>`);
   const pintarTxt = () => {
     const sinPrecio = $('#bus-precio-no').checked, pv = $('#bus-precio').value;
     $('#bus-precio-txt').textContent = sinPrecio ? 'Sin precio en el mensaje' : (pv === '' ? '—' : precioBonito(pv));
@@ -1008,6 +1004,11 @@ function busListo() {
   }
   return true;
 }
+// Abre WhatsApp con el mensaje ya escrito: solo hay que elegir el grupo y pulsar enviar
+function enviarWhatsApp(txt) {
+  window.open('https://api.whatsapp.com/send?text=' + encodeURIComponent(txt), '_blank', 'noopener');
+  aviso('Elige el grupo de la peña y pulsa enviar ➤. El mensaje ya va escrito.');
+}
 const esVcfNombre = (n) => /^valencia/i.test(String(n || '').trim());
 ACC.copiarBus = async () => {
   if (!busListo()) return;
@@ -1025,15 +1026,7 @@ async function guardarGrupoWa() {
 }
 ACC.enviarBus = async () => {
   if (!busListo()) return;
-  try { await guardarGrupoWa(); } catch { return; }
-  const txt = $('#bus-txt').value;
-  if (S.ajustes.grupo_whatsapp) {
-    try { await navigator.clipboard.writeText(txt); } catch { /* sin portapapeles */ }
-    window.open(S.ajustes.grupo_whatsapp, '_blank', 'noopener');
-    aviso('Mensaje copiado. En el grupo pulsa Ctrl+V (o «Pegar») y envía.');
-  } else {
-    window.open('https://api.whatsapp.com/send?text=' + encodeURIComponent(txt), '_blank', 'noopener');
-  }
+  enviarWhatsApp($('#bus-txt').value);
 };
 ACC.pestPartidos = (b) => { S.pestPartidos = b.dataset.p; pintar(); };
 ACC.refrescarFutbol = async () => { aviso('Actualizando partidos…'); await cargarFutbol(true); aviso('Partidos actualizados.'); };
@@ -1206,7 +1199,7 @@ ACC.formularioAlta = () => {
       <button class="btn" data-acc="whatsappAlta">Enviar por WhatsApp</button></div>`);
 };
 ACC.copiarAlta = async () => { try { await navigator.clipboard.writeText($('#alta-msg').value); aviso('Mensaje copiado.'); } catch { $('#alta-msg').select(); } };
-ACC.whatsappAlta = () => window.open('https://api.whatsapp.com/send?text=' + encodeURIComponent($('#alta-msg').value), '_blank', 'noopener');
+ACC.whatsappAlta = () => enviarWhatsApp($('#alta-msg').value);
 ACC.condicionesAlta = () => {
   const abiertas = S.ajustes.altas_abiertas !== 'no';
   abrirModal(`<h2>Condiciones del formulario de alta</h2>
@@ -1358,14 +1351,14 @@ ACC.enviarMiPena = () => {
     <div class="form"><div class="campo ancho"><label>Mensaje</label><textarea id="ges-msg" rows="20">${esc(msg)}</textarea></div></div>
     <div class="acciones"><a class="btn gris" href="${esc(urlMiPena())}" target="_blank" rel="noopener">Ver la página</a><span style="flex:1"></span>
       <button class="btn gris" data-acc="copiarGes">Copiar</button>
-      ${S.ajustes.grupo_whatsapp ? '<button class="btn" data-acc="miPenaGrupo">Enviar al grupo</button>' : '<button class="btn" data-acc="waGes">Enviar por WhatsApp</button>'}</div>`);
+      <button class="btn" data-acc="waGes">💬 Enviar por WhatsApp</button></div>`);
 };
 ACC.miPenaGrupo = async () => {
   try { await navigator.clipboard.writeText($('#ges-msg').value); } catch { /* nada */ }
   window.open(S.ajustes.grupo_whatsapp, '_blank', 'noopener'); aviso('Mensaje copiado. En el grupo pulsa Pegar y envía.');
 };
 ACC.copiarGes = async () => { try { await navigator.clipboard.writeText($('#ges-msg').value); aviso('Mensaje copiado.'); } catch { $('#ges-msg').select(); } };
-ACC.waGes = () => window.open('https://api.whatsapp.com/send?text=' + encodeURIComponent($('#ges-msg').value), '_blank', 'noopener');
+ACC.waGes = () => enviarWhatsApp($('#ges-msg').value);
 const gestionPorId = (id) => S.gestiones.find((g) => g.id === Number(id));
 ACC.verGestiones = () => {
   if (!S.gestiones.length) { cerrarModal(); return aviso('No hay peticiones pendientes.'); }
