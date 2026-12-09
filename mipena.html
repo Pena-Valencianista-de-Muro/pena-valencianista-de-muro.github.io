@@ -222,7 +222,15 @@
     .boton-inst { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; background: #111; color: #fff; border: 0; border-radius: 16px; padding: 14px; font: inherit; font-weight: 800; font-size: 15px; cursor: pointer; }
     .salir2 { display: block; margin: 8px auto 0; background: none; border: 0; color: #999; font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
     @media print { body > *:not(#justificante) { display: none !important; } #justificante { display: block !important; font-family: Arial, sans-serif; } }
-  </style>
+    .aviso-f{background:linear-gradient(135deg,#fff7e6,#ffe8c2);border:1px solid #f5c77a;border-radius:18px;padding:14px 16px;margin-bottom:14px;box-shadow:0 6px 18px rgba(243,146,0,.15);animation:avisoMp .5s ease both}
+  .aviso-f.urgente{background:linear-gradient(135deg,#fdecea,#f9d2cd);border-color:#e9a39a}
+  .aviso-f .av-t{font-weight:800;font-size:.95rem;margin-bottom:4px}
+  .aviso-f .av-x{font-size:.95rem;line-height:1.45}
+  .aviso-f .av-f{font-size:.75rem;opacity:.65;margin-top:6px}
+  @keyframes avisoMp{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+  #banda-vista{position:sticky;top:0;z-index:50;background:#111;color:#ffb347;padding:10px 14px;font-size:.85rem;text-align:center}
+  body.vista-admin #b-salir,body.vista-admin #b-inst-panel{display:none}
+</style>
 </head>
 <body>
 <header><img src="escudo.png" alt=""><div><h1 id="t-pena">Peña Valencianista de Muro</h1><small>MI PEÑA</small></div></header>
@@ -269,6 +277,7 @@
     </div>
     <div class="zona">
       <div class="pend-g oculto" id="t-pend"></div>
+      <div class="aviso-f oculto" id="c-aviso"></div>
       <div class="card partido revela" id="c-prox"></div>
       <div class="card cuota revela" id="c-cuota"></div>
       <div class="card ticket revela" id="c-pase"></div>
@@ -362,7 +371,7 @@
 <div id="justificante"></div>
 <script>
 // actualización automática de la página
-const VERSION_MIPENA = 25;
+const VERSION_MIPENA = 26;
 fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()).then(async (t) => {
   const v = Number(t.trim()); let ya = null; try { ya = sessionStorage.getItem('mp_recargado'); } catch { /* nada */ }
   if (v > VERSION_MIPENA && ya !== String(v)) { try { sessionStorage.setItem('mp_recargado', String(v)); } catch { /* nada */ } await fetch('mipena.html', { cache: 'reload' }).catch(() => {}); location.reload(); }
@@ -375,7 +384,9 @@ fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()
   const eur = (n) => Number(n || 0).toFixed(2).replace('.', ',') + ' €';
   const guardado = { leer() { try { return localStorage.getItem('mipena_token') || ''; } catch { return ''; } }, poner(t) { try { localStorage.setItem('mipena_token', t); } catch { /* nada */ } }, quitar() { try { localStorage.removeItem('mipena_token'); } catch { /* nada */ } } };
   let token = (location.hash.slice(1) || '').trim();
-  if (token) { guardado.poner(token); history.replaceState(null, '', location.pathname); } else token = guardado.leer();
+  const modoVista = token.startsWith('ver:');
+  if (modoVista) { token = token.slice(4); history.replaceState(null, '', location.pathname); }
+  else if (token) { guardado.poner(token); history.replaceState(null, '', location.pathname); } else token = guardado.leer();
   const llamar = (body) => fetch(URL_FN, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY, Authorization: 'Bearer ' + KEY }, body: JSON.stringify({ token, ...body }) }).then((r) => r.json());
   const TXT = { cuenta: 'cambio de cuenta', personas: 'cambio de personas', baja: 'baja' };
   const sinHora = (f) => /T00:00:00/.test(f);
@@ -658,8 +669,18 @@ fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()
 
   async function cargar() {
     const d = await llamar({ accion: 'info' });
-    if (d.error) { if (d.salir) { guardado.quitar(); token = ''; } ir('entrar'); if (d.salir) { const e = $('#err-entrar'); e.textContent = d.error; e.style.display = 'block'; } return; }
+    if (d.error) { if (d.salir && !modoVista) { guardado.quitar(); token = ''; } ir('entrar'); if (d.salir) { const e = $('#err-entrar'); e.textContent = d.error; e.style.display = 'block'; } return; }
     info = d; pintar();
+    const av = $('#c-aviso');
+    if (d.aviso) {
+      av.className = 'aviso-f ' + (d.aviso.tipo === 'urgente' ? 'urgente' : '');
+      av.innerHTML = `<div class="av-t">${d.aviso.tipo === 'urgente' ? '⚠️ Aviso importante' : '📌 Aviso de la peña'}</div><div class="av-x">${esc(d.aviso.texto).replace(/\n/g, '<br>')}</div>${d.aviso.fecha ? `<div class="av-f">${new Date(d.aviso.fecha).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}</div>` : ''}`;
+    } else av.className = 'aviso-f oculto';
+    if (d.vista) {
+      document.body.classList.add('vista-admin');
+      if (!$('#banda-vista')) document.body.insertAdjacentHTML('afterbegin', `<div id="banda-vista">👁 Estás viendo «Mi peña» de <b>${esc(d.nombre)}</b> como administrador. No se puede cambiar nada.</div>`);
+      ir('menu'); return;
+    }
     ir(!d.tieneTelefono ? 'telefono' : 'menu');
     if (d.tieneTelefono) ofrecerInstalar();
   }

@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import {
   ESTADOS, esc, limpiarIban, ibanValido, ibanBonito, mascara, idAcreedor, eur, fecha, fechaHora, hoyIso, sello,
   xmlSepa, csv, urlWhatsapp, siguienteTemporada, nombrePila,
-} from './util.js?v=25';
+} from './util.js?v=26';
 
 const SUPABASE_URL = 'https://ejxdgyrffengmkmpuvjh.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVqeGRneXJmZmVuZ21rbXB1dmpoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyODA0NjEsImV4cCI6MjExMTg1NjQ2MX0.m6wO0dhs46PGZoP1Ho21FmxE-enRTH2XTrC2AMUcwIQ';
@@ -122,6 +122,7 @@ async function cargar() {
     S.altas = al.data || [];
     const ge = await sb.from('solicitudes_gestion').select('*').eq('estado', 'pendiente').order('creado');
     S.gestiones = ge.data || [];
+    await cargarAdmin();
   }
   await Promise.all([cargarPases(), cargarAjustes()]);
   pintarCabecera();
@@ -201,6 +202,13 @@ const ICONOS = {
   descarga: '<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>',
   cierre: '<rect x="4" y="10.5" width="16" height="10.5" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5M12 15v2"/>',
   check: '<path d="m4 12.5 5 5L20 6.5"/>',
+  panel: '<rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/>',
+  caja: '<rect x="2.5" y="7" width="19" height="13" rx="2"/><path d="M6 7V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v2"/><circle cx="12" cy="13.5" r="2.5"/>',
+  cierre: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+  extracto: '<path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h5M15 15l2 2 3-4"/>',
+  mensajes: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/>',
+  registro: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c1-3.5 3.8-5.5 7-5.5s6 2 7 5.5"/><path d="M19 4.5v3M17.5 6h3"/>',
+  seguridad: '<path d="M12 3 4.5 6v5.5c0 4.5 3.2 8.3 7.5 9.5 4.3-1.2 7.5-5 7.5-9.5V6z"/><path d="m9 12 2.2 2.2L15.5 10"/>',
 };
 const svg = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONOS[n] || ''}</svg>`;
 function pintarMenu(v) {
@@ -213,6 +221,7 @@ function pintarMenu(v) {
   const item = (id, txt, chapa = 0) => `<a href="#${id}" class="${v === id ? 'activo' : ''}">${svg(id)}<span>${txt}</span>${chapa ? `<span class="chapa">${chapa}</span>` : ''}</a>`;
   $('#menu').innerHTML = `
     ${item('inicio', 'Inicio')}
+    ${S.admin ? `<div class="m-grupo">🔒 Solo tú</div>${item('panel', 'Panel', S.altas.length + S.gestiones.length + S.solicitudes.length)}${item('caja', 'Caja')}${item('cierre', 'Cierre de mes')}${item('extracto', 'Extracto del banco')}${item('mensajes', 'Mensajes')}${item('registro', 'Registro')}${item('seguridad', 'Seguridad')}` : ''}
     <div class="m-grupo">Gestión</div>
     ${item('censo', 'Lista de socios')}
     ${item('socios', 'Domiciliados', S.admin ? S.altas.length + S.gestiones.length : 0)}
@@ -254,7 +263,7 @@ function pintar() {
   if (!S.yo) return;
   const v = location.hash.slice(1) || 'inicio';
   const f = VISTAS[v] || VISTAS.inicio;
-  const soloAdmin = ['remesa', 'config', 'usuarios'];
+  const soloAdmin = ['remesa', 'config', 'usuarios', ...ADMIN_VISTAS];
   if (soloAdmin.includes(v) && !S.admin) { location.hash = 'inicio'; return; }
   if (S.bus && !['inicio', 'pases', 'partidos'].includes(v)) { location.hash = 'inicio'; return; }
   app.innerHTML = f();
@@ -313,7 +322,7 @@ const DOMINIO_USUARIOS = '@pvmuro.local';
 const aCorreo = (u) => { const t = String(u || '').trim().toLowerCase(); return t.includes('@') ? t : t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9._-]/g, '') + DOMINIO_USUARIOS; };
 const verUsuario = (e) => String(e || '').endsWith(DOMINIO_USUARIOS) ? String(e).slice(0, -DOMINIO_USUARIOS.length) : e;
 // ---------- actualización automática: si hay versión nueva publicada, recarga sola
-const VERSION_APP = 25;
+const VERSION_APP = 26;
 (async () => {
   try {
     const v = Number((await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text())).trim());
@@ -336,7 +345,9 @@ async function arrancar() {
       <button class="btn negro" data-acc="salir">Salir</button></div>`;
     return;
   }
+  if (p.bloqueado) { $('#cabecera').classList.add('oculto'); app.innerHTML = `<div class="login"><h1>Acceso bloqueado</h1><p>Tu usuario está bloqueado. Habla con el tesorero.</p><button class="btn negro" data-acc="salir">Salir</button></div>`; return; }
   S.yo = p; S.admin = p.rol === 'admin'; S.bus = p.rol === 'autobus';
+  apuntarAcceso();
   document.body.classList.toggle('rol-bus', S.bus);
   document.body.classList.remove('modo-acceso', 'con-foto');
   $('#cabecera').classList.remove('oculto');
@@ -381,6 +392,7 @@ async function pantallaLogin() {
       <button class="btn acc-btn" type="submit">Entrar</button>
     </form>
     <div id="l-err" class="error-txt"></div>
+    ${(() => { try { if (sessionStorage.getItem('cerrada_inactividad')) { sessionStorage.removeItem('cerrada_inactividad'); return '<p class="acc-nota">⏱ Se cerró la sesión porque llevaba un rato sin usarse. Vuelve a entrar.</p>'; } } catch { /* nada */ } return ''; })()}
     <p class="acc-pie">¿No tienes cuenta? <button class="enlace" data-acc="pantallaSolicitud">Solicita acceso</button></p>`);
   $('#f-login').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -1140,9 +1152,12 @@ ACC.editarSocio = (el) => {
     </tbody></table></div>
     ${lineaGrupoSocio(s)}
     ${ab.length ? `<p class="nota">Abonos a su nombre: ${ab.map((a) => esc(a.titular) + ' (' + esc(a.num_abonado) + ')').join(', ')}</p>` : ''}
+    ${bloqueNota('s:' + s.num)}
     <div class="acciones">
       ${s.activo ? `<button class="btn rojo" data-acc="bajaSocio" data-num="${s.num}">Dar de baja</button>` : `<button class="btn negro" data-acc="reactivarSocio" data-num="${s.num}">Reactivar</button>`}
       <button class="btn gris" data-acc="enlaceGestion" data-num="${s.num}">📲 Enviar su enlace de gestiones</button>
+      <button class="btn gris" data-acc="verMiPena" data-num="${s.num}">👁 Ver su Mi peña</button>
+      <button class="btn gris" data-acc="bloqueoMiPena" data-num="${s.num}">${S.bloqueos.has(s.num) ? '✅ Activar su Mi peña' : '🚫 Desactivar su Mi peña'}</button>
       <button class="btn gris" style="color:#b3261e" data-acc="borrarSocio" data-num="${s.num}">🗑 Borrar definitivamente</button>
       <span style="flex:1"></span>
       <button class="btn gris" data-acc="cerrar">Cancelar</button><button class="btn" data-acc="guardarSocio" data-num="${s.num}">Guardar cambios</button></div>`, 'cajon');
@@ -2127,15 +2142,16 @@ ACC.borrarBanco = async (el) => {
 };
 
 // ======================================================================= USUARIOS
-VISTAS.usuarios = () => `<div class="barra">${volver}<h1>Usuarios</h1><button class="btn" data-acc="nuevoUsuario">+ Nuevo usuario</button></div>
+VISTAS.usuarios = () => `<div class="barra">${volver}<h1>Usuarios</h1><button class="btn gris" data-acc="verComo" data-rol="autobus">👁 Ver como Autobús</button><button class="btn gris" data-acc="verComo" data-rol="lector">👁 Ver como Consulta</button><button class="btn" data-acc="nuevoUsuario">+ Nuevo usuario</button></div>
   ${S.solicitudes.length ? `<h2>Solicitudes de acceso</h2><div class="tabla-env" style="margin-bottom:18px"><table><thead><tr><th>Fecha</th><th>Nombre</th><th>Correo</th><th>Mensaje</th><th></th></tr></thead><tbody>
     ${S.solicitudes.map((q) => `<tr><td>${fechaHora(q.fecha)}</td><td><b>${esc(q.nombre)}</b></td><td>${esc(q.email)}</td><td class="peq">${esc(q.mensaje || '')}</td>
       <td><button class="btn chico" data-acc="nuevoUsuario" data-sol="${q.id}">Dar acceso</button> <button class="btn gris chico" data-acc="descartarSolicitud" data-sol="${q.id}">Descartar</button></td></tr>`).join('')}
     </tbody></table></div><h2>Con acceso</h2>` : ''}
   <p class="nota">Los usuarios de «Autobús y pases» solo ven partidos, pases y el aviso del autobús: nada de cuotas, socios ni dinero. Los de consulta ven socios, temporadas, devueltos, abonos y resúmenes, pero no pueden cambiar nada ni ver IBAN completos, teléfonos ni PIN. Solo tú eres administrador.</p>
   <div class="tabla-env"><table><thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Desde</th><th></th></tr></thead><tbody>
-  ${S.perfiles.map((p) => `<tr><td>${esc(p.nombre || '')}</td><td>${esc(verUsuario(p.email))}</td><td>${p.rol === 'admin' ? '<b>Administrador</b>' : p.rol === 'autobus' ? 'Autobús y pases' : 'Consulta'}</td><td>${fecha(p.creado)}</td>
+  ${S.perfiles.map((p) => `<tr><td>${esc(p.nombre || '')}</td><td>${esc(verUsuario(p.email))}</td><td>${p.rol === 'admin' ? '<b>Administrador</b>' : p.rol === 'autobus' ? 'Autobús y pases' : 'Consulta'}${p.bloqueado ? ' <span class="etq e-Devuelto">Bloqueado</span>' : ''}</td><td>${fecha(p.creado)}</td>
     <td>${p.user_id === S.yo.user_id ? '<span class="nota">tú</span>' : `<button class="btn gris chico" data-acc="passUsuario" data-id="${p.user_id}">Cambiar contraseña</button>
+      <button class="btn gris chico" data-acc="bloquearUsuario" data-id="${p.user_id}">${p.bloqueado ? '🔓 Desbloquear' : '🚫 Bloquear'}</button>
       <button class="btn rojo chico" data-acc="borrarUsuario" data-id="${p.user_id}">Quitar acceso</button>`}</td></tr>`).join('')}
   </tbody></table></div>`;
 ACC.nuevoUsuario = (b) => { const sol = S.solicitudes.find((q) => String(q.id) === b?.dataset?.sol) || {}; abrirModal(`<h2>Nuevo usuario</h2><div class="form">
@@ -2235,7 +2251,7 @@ function tablaCenso() {
     const pg = pagoCenso(c);
     return `<tr class="clic ${c.baja ? 'baja' : ''}" data-acc="verCenso" data-num="${c.num}">
       <td class="num"><b>${c.num}</b></td><td class="num">${c.antiguedad ?? ''}</td>
-      <td><b>${esc(c.nombre)}</b>${c.nino ? ' <span class="etq e-Pendiente">niño</span>' : ''}${c.notas ? `<div class="nota peq">${esc(c.notas)}</div>` : ''}</td>
+      <td><b>${esc(c.nombre)}</b>${S.admin && S.notas[claveNotaCenso(c)] ? ' <span title="Tiene nota privada">🔒</span>' : ''}${c.nino ? ' <span class="etq e-Pendiente">niño</span>' : ''}${c.notas ? `<div class="nota peq">${esc(c.notas)}</div>` : ''}</td>
       <td class="mono">${esc(c.dni || '')}</td><td>${esc(c.direccion || '')}</td><td>${esc(c.poblacion || '')}</td>
       <td class="mono">${esc(c.telefono || '')}</td>
       <td>${pg === 'banco' ? '<span class="etq e-Cobrado">🏦 Banco</span>' : '<span class="etq e-Metal">💶 Metálico</span>'}</td></tr>`;
@@ -2306,7 +2322,7 @@ ACC.verCenso = (el) => {
     <div class="acciones" style="justify-content:flex-start">
       ${t ? `<a class="btn gris" href="tel:${t}">📞 Llamar</a>` : ''}
       ${esMovil(t) ? `<a class="btn gris" href="https://api.whatsapp.com/send?phone=34${t}" target="_blank" rel="noopener">💬 WhatsApp</a>` : ''}
-      ${s ? `<button class="btn gris" data-acc="editarSocio" data-num="${s.num}">Ver ficha bancaria</button>` : ''}</div></div>`;
+      ${s ? `<button class="btn gris" data-acc="editarSocio" data-num="${s.num}">Ver ficha bancaria</button>` : ''}</div>${bloqueNota(claveNotaCenso(c))}</div>`;
   abrirModal(`${lectura}${S.admin ? `<details class="fc-edit"><summary>✏️ Modificar datos</summary>${formCenso(c)}
     <div class="acciones">${c.baja ? `<button class="btn gris" data-acc="bajaCenso" data-num="${c.num}" data-v="0">Volver a dar de alta</button>` : `<button class="btn gris" data-acc="bajaCenso" data-num="${c.num}" data-v="1">Dar de baja</button>`}
     <button class="btn" data-acc="guardarCenso" data-num="${c.num}">Guardar cambios</button></div></details>` : ''}
@@ -2346,3 +2362,573 @@ ACC.imprimirCenso = () => {
     <table><thead><tr><th>Nº</th><th>Antig.</th><th>Nombre y apellidos</th><th>DNI</th><th>Dirección</th><th>Teléfono</th><th>Población</th><th>Pago</th></tr></thead><tbody>
     ${lista.map((c) => `<tr><td>${c.num}</td><td>${c.antiguedad ?? ''}</td><td>${esc(c.nombre)}${c.nino ? ' (niño)' : ''}</td><td>${esc(c.dni || '')}</td><td>${esc(c.direccion || '')}</td><td>${esc(c.telefono || '')}</td><td>${esc(c.poblacion || '')}</td><td>${pagoCenso(c) === 'banco' ? 'Banco' : 'Metálico'}</td></tr>`).join('')}</tbody></table></div>`);
 };
+
+// ======================================================================= HERRAMIENTAS SOLO DEL ADMINISTRADOR
+Object.assign(S, { caja: [], notas: {}, accesos: [], movs: [], bloqueos: new Set(), enlaces: [], verComo: null, mesCaja: '', catCaja: '', mesCierre: '', ext: null, msg: { dest: 'deben', pob: '', grupo: '', texto: '', enviados: {} } });
+const ADMIN_VISTAS = ['panel', 'caja', 'cierre', 'extracto', 'mensajes', 'registro', 'seguridad'];
+async function cargarAdmin() {
+  if (!S.admin && !S.verComo) return;
+  const q = (t, sel = '*') => sb.from(t).select(sel).range(0, 9999);
+  const r = await Promise.all([q('caja'), q('notas_socio'), sb.from('accesos').select('*').order('fecha', { ascending: false }).limit(400),
+    sb.from('movimientos_cuota').select('*').order('fecha', { ascending: false }).limit(5000), q('mipena_bloqueo'), q('enlaces_socio', 'socio_num,creado,ultimo_uso,vista')]);
+  S.caja = (r[0].data || []).sort((a, b) => (b.fecha + b.id).localeCompare(a.fecha + a.id));
+  S.notas = Object.fromEntries((r[1].data || []).map((n) => [n.clave, n.texto]));
+  S.accesos = r[2].data || []; S.movs = r[3].data || [];
+  S.bloqueos = new Set((r[4].data || []).map((b) => b.socio_num));
+  S.enlaces = (r[5].data || []).filter((e) => !e.vista);
+}
+const mesDe = (f) => String(f || '').slice(0, 7);
+const nombreMes = (m) => { if (!m) return ''; const [a, mm] = m.split('-'); const s = new Date(+a, +mm - 1, 1).toLocaleDateString('es-ES', { month: 'long', year: 'numeric' }); return s[0].toUpperCase() + s.slice(1); };
+const mesActual = () => new Date().toISOString().slice(0, 7);
+const signo = (n) => `<span class="${n < 0 ? 'mal' : 'ok'}">${n < 0 ? '−' : '+'}${eur(Math.abs(n))}</span>`;
+// ---------- comprobaciones de datos
+function letraDni(d) {
+  const s = String(d || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
+  let m = s.match(/^([XYZ]?)(\d{7,8})([A-Z])$/);
+  if (!m) return /^\d{7,8}$/.test(s) ? 'sin letra' : (s ? 'formato raro' : null);
+  const n = Number(({ X: '0', Y: '1', Z: '2' }[m[1]] || '') + m[2]);
+  return 'TRWAGMYFPDXBNJZSQVHLCKE'[n % 23] === m[3] ? 'ok' : 'letra mal';
+}
+function problemasDatos() {
+  const out = [];
+  const vivos = S.censo.filter((c) => !c.baja);
+  for (const c of vivos) {
+    const l = letraDni(c.dni);
+    if (!c.nino && l && l !== 'ok') out.push({ tipo: 'DNI', txt: `DNI ${c.dni}: ${l}`, c });
+    if (!c.nino && !c.telefono) out.push({ tipo: 'Teléfono', txt: 'Sin teléfono', c });
+    else if (c.telefono && !esMovil(c.telefono) && !c.nino) out.push({ tipo: 'Teléfono', txt: `${c.telefono} no es un móvil (no sirve para WhatsApp)`, c });
+  }
+  const porDni = {}, porNom = {};
+  for (const c of vivos) { const d = String(c.dni || '').replace(/\W/g, ''); if (d.length > 6) (porDni[d] ||= []).push(c); (porNom[c.nombre] ||= []).push(c); }
+  for (const g of [...Object.values(porDni), ...Object.values(porNom)]) if (g.length > 1) out.push({ tipo: 'Repetido', txt: `Aparece ${g.length} veces: nº ${g.map((x) => x.num).join(' y ')}`, c: g[0] });
+  const enLista = new Set(S.censo.map((c) => c.socio_num).filter(Boolean));
+  for (const s of S.socios.filter((x) => x.activo)) {
+    if (!enLista.has(s.num)) out.push({ tipo: 'Fuera de la lista', txt: 'Domiciliado que no está en la lista de socios', s });
+    if (!s.iban_ok) out.push({ tipo: 'IBAN', txt: 'IBAN incorrecto: no entrará en la remesa', s });
+  }
+  const vistos = new Set();
+  return out.filter((p) => { const k = p.tipo + p.txt + (p.c?.num || '') + (p.s?.num || ''); if (vistos.has(k)) return false; vistos.add(k); return true; });
+}
+// ---------- 1. PANEL
+VISTAS.panel = () => {
+  const t = activa();
+  const cs = cuotasDe(t.nombre).filter((c) => c.personas > 0);
+  const pend = cs.filter((c) => c.estado === 'Pendiente'), devs = S.cuotas.filter((c) => c.estado === 'Devuelto' && c.personas > 0);
+  const probs = problemasDatos();
+  const saldo = S.caja.reduce((a, m) => a + Number(m.importe), 0);
+  const ultCopia = (() => { try { return localStorage.getItem('ultima_copia') || ''; } catch { return ''; } })();
+  const diasCopia = ultCopia ? Math.floor((Date.now() - new Date(ultCopia)) / 86400000) : null;
+  const tarjeta = (ico, n, txt, acc, extra = '') => `<button class="p-tarj ${n ? 'hay' : ''}" ${acc}>${extra}<div class="p-ico">${ico}</div><div class="p-n">${n}</div><div class="p-t">${txt}</div></button>`;
+  const porTipo = {};
+  for (const p of probs) (porTipo[p.tipo] ||= []).push(p);
+  return `<div class="barra">${volver}<h1>Panel del administrador</h1><span class="etq e-Cobrado">🔒 Solo tú</span></div>
+  <p class="nota">Lo que tienes pendiente, de un vistazo. Pulsa en cada tarjeta para ir.</p>
+  <div class="p-grid">
+    ${tarjeta('📝', S.altas.length, 'Altas por revisar', 'data-acc="verAltas"')}
+    ${tarjeta('⚙️', S.gestiones.length, 'Cambios de cuenta, personas o bajas', 'data-acc="verGestiones"')}
+    ${tarjeta('🔑', S.solicitudes.length, 'Peticiones de acceso', 'data-acc="irA" data-v="usuarios"')}
+    ${tarjeta('↺', devs.length, 'Recibos devueltos', 'data-acc="irA" data-v="devueltos"')}
+    ${tarjeta('⏳', pend.length, `Cuotas sin cobrar (${esc(t.nombre)})`, 'data-acc="irA" data-v="temporada"')}
+    ${tarjeta('🧹', probs.length, 'Datos a revisar', 'data-acc="irA" data-v="panel" data-ancla="p-revision"')}
+  </div>
+  <div class="p-fila">
+    <div class="tarjeta p-mini"><div class="et">💰 Saldo de caja</div><div class="grande">${eur(saldo)}</div><a href="#caja" class="nota">Ir a la caja →</a></div>
+    <div class="tarjeta p-mini"><div class="et">💾 Última copia de seguridad</div><div class="grande" style="font-size:1.2rem">${ultCopia ? (diasCopia === 0 ? 'Hoy' : `Hace ${diasCopia} día(s)`) : 'Nunca'}</div>
+      ${diasCopia === null || diasCopia > 30 ? '<a href="#seguridad" class="mal">Haz una copia ahora →</a>' : '<a href="#seguridad" class="nota">Seguridad →</a>'}</div>
+    <div class="tarjeta p-mini"><div class="et">👥 Últimas entradas</div>${S.accesos.slice(0, 4).map((a) => `<div class="peq">${fechaHora(a.fecha)} · <b>${esc(a.usuario || '')}</b> ${a.rol === 'socio' ? '(Mi peña)' : ''}</div>`).join('') || '<div class="nota">Todavía nada</div>'}<a href="#registro" class="nota">Ver registro →</a></div>
+  </div>
+  <h2 id="p-revision">🧹 Revisión de datos</h2>
+  ${probs.length ? `<div class="chips">${Object.entries(porTipo).map(([k, v]) => `<span class="chip">${esc(k)}: <b>${v.length}</b></span>`).join('')}</div>
+  <div class="tabla-env"><table><thead><tr><th>Tipo</th><th>Socio</th><th>Qué pasa</th></tr></thead><tbody>
+  ${probs.map((p) => `<tr class="clic" ${p.c ? `data-acc="verCenso" data-num="${p.c.num}"` : `data-acc="editarSocio" data-num="${p.s.num}"`}><td><span class="etq e-Pendiente">${esc(p.tipo)}</span></td>
+    <td><b>${esc(p.c ? p.c.nombre : p.s.nombre)}</b> <span class="nota">${p.c ? 'nº ' + p.c.num : 'domiciliado nº ' + p.s.num}</span></td><td>${esc(p.txt)}</td></tr>`).join('')}
+  </tbody></table></div>` : '<p class="ok">✓ Todo en orden.</p>'}`;
+};
+ACC.irA = (b) => { const a = b.dataset.ancla; if (location.hash.slice(1) !== b.dataset.v) location.hash = b.dataset.v; if (a) setTimeout(() => document.getElementById(a)?.scrollIntoView({ behavior: 'smooth' }), 80); };
+// ---------- 2. REGISTRO
+S.filtroReg = 'todos';
+VISTAS.registro = () => {
+  const lst = S.accesos.filter((a) => S.filtroReg === 'todos' || (S.filtroReg === 'socios' ? a.rol === 'socio' : a.rol !== 'socio'));
+  const ult = {};
+  for (const e of S.enlaces) { const f = e.ultimo_uso || e.creado; if (!ult[e.socio_num] || f > ult[e.socio_num]) ult[e.socio_num] = f; }
+  const activos = S.socios.filter((s) => s.activo);
+  const entran = activos.filter((s) => ult[s.num]).length;
+  return `<div class="barra">${volver}<h1>Registro de accesos</h1></div>
+  <div class="kpis"><div class="kpi"><div class="et">Entradas registradas</div><div class="val">${S.accesos.length}</div></div>
+    <div class="kpi"><div class="et">Socios que usan Mi peña</div><div class="val">${entran} / ${activos.length}</div></div>
+    <div class="kpi"><div class="et">Mi peña desactivada</div><div class="val">${S.bloqueos.size}</div></div></div>
+  <div class="chips">${[['todos', 'Todo'], ['equipo', 'Tesorería'], ['socios', 'Mi peña']].map(([k, t]) => `<button class="chip ${S.filtroReg === k ? 'activo' : ''}" data-acc="filtroReg" data-f="${k}">${t}</button>`).join('')}
+    <a class="chip" href="#historial">Ver cambios hechos (Historial) →</a></div>
+  <div class="tabla-env"><table><thead><tr><th>Fecha</th><th>Quién</th><th>Tipo</th><th>Qué</th></tr></thead><tbody>
+  ${lst.map((a) => `<tr><td>${fechaHora(a.fecha)}</td><td><b>${esc(a.usuario || '')}</b></td><td>${a.rol === 'socio' ? 'Socio' : a.rol === 'admin' ? 'Administrador' : a.rol === 'autobus' ? 'Autobús' : 'Consulta'}</td><td>${esc(a.que)}${a.detalle ? ` <span class="nota">${esc(a.detalle)}</span>` : ''}</td></tr>`).join('') || '<tr><td colspan="4">Aún no hay entradas. Se apuntan desde hoy.</td></tr>'}
+  </tbody></table></div>
+  <h2>Mi peña: último uso de cada socio</h2>
+  <div class="tabla-env"><table><thead><tr><th>Socio</th><th>Última vez</th><th>Acceso</th><th></th></tr></thead><tbody>
+  ${activos.map((s) => `<tr><td>${esc(s.nombre)}</td><td>${ult[s.num] ? fechaHora(ult[s.num]) : '<span class="nota">nunca</span>'}</td>
+    <td>${S.bloqueos.has(s.num) ? '<span class="etq e-Devuelto">Desactivado</span>' : '<span class="etq e-Cobrado">Activo</span>'}</td>
+    <td><button class="btn gris chico" data-acc="bloqueoMiPena" data-num="${s.num}">${S.bloqueos.has(s.num) ? 'Activar' : 'Desactivar'}</button>
+    <button class="btn gris chico" data-acc="verMiPena" data-num="${s.num}">👁 Ver</button></td></tr>`).join('')}
+  </tbody></table></div>`;
+};
+ACC.filtroReg = (b) => { S.filtroReg = b.dataset.f; pintar(); };
+async function apuntarAcceso() {
+  try { if (sessionStorage.getItem('acceso_apuntado') === S.yo.user_id) return; sessionStorage.setItem('acceso_apuntado', S.yo.user_id); } catch { /* nada */ }
+  sb.from('accesos').insert({ usuario: S.yo.nombre || verUsuario(S.yo.email), rol: S.yo.rol, que: 'Entra en la tesorería', detalle: /Mobi|Android|iPhone/i.test(navigator.userAgent) ? 'móvil' : 'ordenador' }).then(() => {});
+}
+// ---------- 3. VER COMO OTRO USUARIO
+ACC.verComo = (b) => {
+  S.verComo = b.dataset.rol;
+  S.admin = false; S.bus = S.verComo === 'autobus';
+  document.body.classList.toggle('rol-bus', S.bus);
+  pintarBandaVerComo(); location.hash = 'inicio'; pintar();
+};
+ACC.dejarVerComo = () => {
+  S.verComo = null; S.admin = true; S.bus = false;
+  document.body.classList.remove('rol-bus'); pintarBandaVerComo(); location.hash = 'usuarios'; pintar();
+};
+function pintarBandaVerComo() {
+  $('#banda-vercomo')?.remove();
+  if (!S.verComo) return;
+  document.body.insertAdjacentHTML('afterbegin', `<div id="banda-vercomo">👁 Estás viendo la web como <b>${S.verComo === 'autobus' ? 'Autobús y pases' : 'Consulta'}</b>. <button class="btn chico" data-acc="dejarVerComo">Volver a administrador</button></div>`);
+}
+ACC.verMiPena = async (b) => {
+  const num = Number(b.dataset.num), token = tokenNuevo();
+  const w = window.open('about:blank', '_blank');
+  const r = await sb.from('enlaces_socio').insert({ token, socio_num: num, vista: true, caduca: new Date(Date.now() + 3600000).toISOString() });
+  if (r.error) { w?.close(); return fallo(r.error); }
+  const url = urlMiPena() + '#ver:' + token;
+  if (w) w.location.href = url; else window.open(url, '_blank');
+};
+// ---------- 4. BLOQUEOS
+ACC.bloqueoMiPena = async (b) => {
+  const num = Number(b.dataset.num), s = socio(num), bloq = S.bloqueos.has(num);
+  if (!bloq && !(await confirmar(`¿Desactivar «Mi peña» para ${s.nombre}? Se le cierra al momento en todos sus móviles y no podrá volver a entrar hasta que lo actives.`, { si: 'Desactivar', peligro: true }))) return;
+  if (bloq) { const r = await sb.from('mipena_bloqueo').delete().eq('socio_num', num); if (fallo(r.error)) return; S.bloqueos.delete(num); }
+  else {
+    const r = await sb.from('mipena_bloqueo').insert({ socio_num: num }); if (fallo(r.error)) return;
+    await sb.from('enlaces_socio').delete().eq('socio_num', num).eq('vista', false);
+    S.bloqueos.add(num); S.enlaces = S.enlaces.filter((e) => e.socio_num !== num);
+  }
+  await registrar(bloq ? 'Mi peña activada' : 'Mi peña desactivada', s.nombre);
+  cerrarModal(); pintar(); aviso(bloq ? `«Mi peña» activada para ${s.nombre}.` : `«Mi peña» desactivada para ${s.nombre}.`);
+};
+ACC.bloquearUsuario = async (b) => {
+  const p = S.perfiles.find((x) => x.user_id === b.dataset.id), bl = !p.bloqueado;
+  if (bl && !(await confirmar(`¿Bloquear a ${p.nombre || verUsuario(p.email)}? Deja de ver los datos al momento y no podrá volver a entrar hasta que lo desbloquees.`, { si: 'Bloquear', peligro: true }))) return;
+  const r = await sb.functions.invoke('usuarios', { body: { accion: bl ? 'bloquear' : 'desbloquear', user_id: p.user_id } });
+  const err = await errorDe(r);
+  if (err) return aviso(err, true);
+  p.bloqueado = bl; pintar(); aviso(bl ? 'Usuario bloqueado.' : 'Usuario desbloqueado.');
+};
+// ---------- 5. NOTAS PRIVADAS
+const claveNotaCenso = (c) => (c.socio_num ? 's:' + c.socio_num : 'c:' + c.num);
+const bloqueNota = (clave) => !S.admin ? '' : `<div class="nota-priv"><label>🔒 Nota privada <span class="nota">(solo la ves tú)</span></label>
+  <textarea id="nota-priv" rows="2" placeholder="Ej.: paga siempre tarde, llamar antes del día 10…">${esc(S.notas[clave] || '')}</textarea>
+  <button class="btn gris chico" data-acc="guardarNota" data-k="${esc(clave)}">Guardar nota</button></div>`;
+ACC.guardarNota = async (b) => {
+  const k = b.dataset.k, t = val('nota-priv');
+  const r = t ? await sb.from('notas_socio').upsert({ clave: k, texto: t, actualizado: new Date().toISOString() }) : await sb.from('notas_socio').delete().eq('clave', k);
+  if (fallo(r.error)) return;
+  if (t) S.notas[k] = t; else delete S.notas[k];
+  aviso(t ? 'Nota guardada.' : 'Nota borrada.');
+};
+// ---------- 6. CAJA
+const CATS_CAJA = ['Saldo inicial', 'Cuotas en metálico', 'Autobús', 'Lotería', 'Comidas y cenas', 'Bar', 'Entradas', 'Material', 'Patrocinio', 'Comisiones del banco', 'Otros'];
+VISTAS.caja = () => {
+  const meses = [...new Set(S.caja.map((m) => mesDe(m.fecha)))].sort().reverse();
+  const lst = S.caja.filter((m) => (!S.mesCaja || mesDe(m.fecha) === S.mesCaja) && (!S.catCaja || m.categoria === S.catCaja));
+  const saldo = S.caja.reduce((a, m) => a + Number(m.importe), 0);
+  const ing = lst.filter((m) => m.importe > 0).reduce((a, m) => a + Number(m.importe), 0), gas = lst.filter((m) => m.importe < 0).reduce((a, m) => a + Number(m.importe), 0);
+  const porCat = {};
+  for (const m of lst) porCat[m.categoria || 'Otros'] = (porCat[m.categoria || 'Otros'] || 0) + Number(m.importe);
+  return `<div class="barra">${volver}<h1>Caja de la peña</h1><span class="etq e-Cobrado">🔒 Solo tú</span>
+    <select class="celda" data-cambio="mesCaja"><option value="">Todos los meses</option>${meses.map((m) => `<option value="${m}" ${S.mesCaja === m ? 'selected' : ''}>${nombreMes(m)}</option>`).join('')}</select>
+    <select class="celda" data-cambio="catCaja"><option value="">Todas las categorías</option>${CATS_CAJA.map((c) => `<option ${S.catCaja === c ? 'selected' : ''}>${c}</option>`).join('')}</select>
+    <button class="btn" data-acc="movCaja" data-t="in">+ Ingreso</button><button class="btn negro" data-acc="movCaja" data-t="out">− Gasto</button>
+    <button class="btn gris" data-acc="excelCaja">⬇ Excel</button></div>
+  <div class="kpis"><div class="kpi"><div class="et">💰 Saldo actual</div><div class="val">${eur(saldo)}</div><div class="sub">todo lo apuntado</div></div>
+    <div class="kpi"><div class="et">Ingresos ${S.mesCaja ? 'del mes' : ''}</div><div class="val ok">${eur(ing)}</div></div>
+    <div class="kpi"><div class="et">Gastos ${S.mesCaja ? 'del mes' : ''}</div><div class="val mal">${eur(-gas)}</div></div>
+    <div class="kpi"><div class="et">Resultado</div><div class="val">${eur(ing + gas)}</div></div></div>
+  ${!S.caja.length ? '<div class="alerta">👋 Empieza apuntando el <b>saldo inicial</b> (lo que hay ahora en caja) con «+ Ingreso» y la categoría «Saldo inicial». Después ve apuntando cada ingreso y gasto.</div>' : ''}
+  ${Object.keys(porCat).length ? `<div class="chips">${Object.entries(porCat).sort((a, b) => a[1] - b[1]).map(([k, v]) => `<span class="chip">${esc(k)}: <b>${signo(v)}</b></span>`).join('')}</div>` : ''}
+  <div class="tabla-env"><table><thead><tr><th>Fecha</th><th>Concepto</th><th>Categoría</th><th class="num">Importe</th></tr></thead><tbody>
+  ${lst.map((m) => `<tr class="clic" data-acc="movCaja" data-id="${m.id}"><td>${fecha(m.fecha)}</td><td><b>${esc(m.concepto)}</b>${m.nota ? `<div class="nota peq">${esc(m.nota)}</div>` : ''}</td><td>${esc(m.categoria || '')}</td><td class="num">${signo(Number(m.importe))}</td></tr>`).join('') || '<tr><td colspan="4">No hay movimientos.</td></tr>'}
+  </tbody></table></div>`;
+};
+CAMBIO.mesCaja = (el) => { S.mesCaja = el.value; pintar(); };
+CAMBIO.catCaja = (el) => { S.catCaja = el.value; pintar(); };
+ACC.movCaja = (b) => {
+  const m = b.dataset.id ? S.caja.find((x) => String(x.id) === b.dataset.id) : null;
+  const gasto = m ? m.importe < 0 : b.dataset.t === 'out';
+  abrirModal(`<h2>${m ? 'Movimiento de caja' : gasto ? '− Nuevo gasto' : '+ Nuevo ingreso'}</h2><div class="form">
+    <div class="campo"><label>Tipo</label><select id="cj-tipo"><option value="in" ${!gasto ? 'selected' : ''}>Ingreso (entra dinero)</option><option value="out" ${gasto ? 'selected' : ''}>Gasto (sale dinero)</option></select></div>
+    <div class="campo"><label>Fecha</label><input id="cj-fecha" type="date" value="${esc(m?.fecha || hoyIso())}"></div>
+    <div class="campo ancho"><label>Concepto</label><input id="cj-con" value="${esc(m?.concepto || '')}" placeholder="Ej.: Autobús Valencia–Sevilla"></div>
+    <div class="campo"><label>Importe (€)</label><input id="cj-imp" type="number" step="0.01" min="0" inputmode="decimal" value="${m ? Math.abs(m.importe) : ''}"></div>
+    <div class="campo"><label>Categoría</label><select id="cj-cat">${CATS_CAJA.map((c) => `<option ${(m?.categoria || (gasto ? 'Otros' : 'Cuotas en metálico')) === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
+    <div class="campo ancho"><label>Nota (opcional)</label><input id="cj-nota" value="${esc(m?.nota || '')}"></div></div>
+    <div class="acciones">${m ? `<button class="btn gris" style="color:#b3261e" data-acc="borrarCaja" data-id="${m.id}">🗑 Borrar</button><span style="flex:1"></span>` : ''}
+    <button class="btn gris" data-acc="cerrar">Cancelar</button><button class="btn" data-acc="guardarCaja" data-id="${m?.id || ''}">Guardar</button></div>`);
+  $('#cj-con').focus();
+};
+ACC.guardarCaja = async (b) => {
+  const imp = Number(val('cj-imp').replace(',', '.'));
+  if (!val('cj-con')) return aviso('Pon un concepto.', true);
+  if (!(imp > 0)) return aviso('Pon el importe.', true);
+  const fila = { fecha: val('cj-fecha') || hoyIso(), concepto: val('cj-con'), categoria: val('cj-cat'), importe: $('#cj-tipo').value === 'out' ? -imp : imp, nota: val('cj-nota') || null, usuario: S.yo.nombre || S.yo.email };
+  b.disabled = true;
+  const r = b.dataset.id ? await sb.from('caja').update(fila).eq('id', Number(b.dataset.id)).select().single() : await sb.from('caja').insert(fila).select().single();
+  b.disabled = false;
+  if (fallo(r.error)) return;
+  S.caja = [r.data, ...S.caja.filter((x) => x.id !== r.data.id)].sort((a, c) => (c.fecha + c.id).localeCompare(a.fecha + a.id));
+  cerrarModal(); pintar(); aviso('Movimiento guardado.');
+};
+ACC.borrarCaja = async (b) => {
+  if (!(await confirmar('¿Borrar este movimiento de caja?', { si: 'Borrar', peligro: true }))) return;
+  const r = await sb.from('caja').delete().eq('id', Number(b.dataset.id));
+  if (fallo(r.error)) return;
+  S.caja = S.caja.filter((x) => String(x.id) !== b.dataset.id); cerrarModal(); pintar(); aviso('Borrado.');
+};
+ACC.excelCaja = async () => {
+  const X = await xlsx(); const wb = X.utils.book_new();
+  X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([['Fecha', 'Concepto', 'Categoría', 'Importe', 'Nota', 'Apuntado por'], ...S.caja.slice().reverse().map((m) => [m.fecha, m.concepto, m.categoria || '', Number(m.importe), m.nota || '', m.usuario || ''])]), 'Caja');
+  X.writeFile(wb, `Caja_peña_${hoyIso()}.xlsx`);
+};
+// ---------- 7. CIERRE DE MES
+VISTAS.cierre = () => {
+  const m = S.mesCierre || mesActual();
+  const meses = [...new Set([mesActual(), ...S.caja.map((x) => mesDe(x.fecha)), ...S.remesas.map((x) => mesDe(x.fecha)), ...S.movs.map((x) => mesDe(x.fecha))])].sort().reverse();
+  const d = datosCierre(m);
+  return `<div class="barra">${volver}<h1>Cierre de mes</h1><span class="etq e-Cobrado">🔒 Solo tú</span>
+    <select class="celda" data-cambio="mesCierre">${meses.map((x) => `<option value="${x}" ${x === m ? 'selected' : ''}>${nombreMes(x)}</option>`).join('')}</select>
+    <button class="btn" data-acc="imprimirCierre">🖨 Imprimir / PDF</button></div>
+  ${htmlCierre(d)}
+  <p class="nota">Los cobros y devoluciones de cuotas se apuntan solos desde el 9 de diciembre de 2026; lo anterior no sale aquí.</p>`;
+};
+CAMBIO.mesCierre = (el) => { S.mesCierre = el.value; pintar(); };
+function datosCierre(m) {
+  const movs = S.movs.filter((x) => mesDe(new Date(x.fecha).toISOString()) === m);
+  const suma = (f) => movs.filter(f).reduce((a, x) => a + Number(x.importe || 0), 0);
+  const cuenta = (f) => movs.filter(f).length;
+  const rem = S.remesas.filter((x) => mesDe(new Date(x.fecha).toISOString()) === m);
+  const cj = S.caja.filter((x) => mesDe(x.fecha) === m);
+  const porCat = {};
+  for (const x of cj) porCat[x.categoria || 'Otros'] = (porCat[x.categoria || 'Otros'] || 0) + Number(x.importe);
+  const t = activa();
+  const cs = cuotasDe(t.nombre).filter((c) => c.personas > 0);
+  const falta = cs.filter((c) => ['Pendiente', 'Devuelto'].includes(c.estado));
+  return { m, rem, remTotal: rem.reduce((a, x) => a + Number(x.total || 0), 0), remRec: rem.reduce((a, x) => a + (x.recibos || 0), 0),
+    banco: suma((x) => x.despues === 'Cobrado'), nBanco: cuenta((x) => x.despues === 'Cobrado'),
+    mano: suma((x) => x.despues === 'Pagado en mano'), nMano: cuenta((x) => x.despues === 'Pagado en mano'),
+    dev: suma((x) => x.despues === 'Devuelto'), nDev: cuenta((x) => x.despues === 'Devuelto'),
+    ing: cj.filter((x) => x.importe > 0).reduce((a, x) => a + Number(x.importe), 0), gas: cj.filter((x) => x.importe < 0).reduce((a, x) => a + Number(x.importe), 0),
+    porCat, saldoFin: S.caja.filter((x) => mesDe(x.fecha) <= m).reduce((a, x) => a + Number(x.importe), 0),
+    falta: falta.reduce((a, c) => a + importe(c), 0), nFalta: falta.length, temp: t.nombre };
+}
+function htmlCierre(d) {
+  const fila = (a, b, c = '') => `<tr><td>${a}</td><td class="num">${c}</td><td class="num"><b>${b}</b></td></tr>`;
+  return `<div class="tabla-env"><table class="cierre"><thead><tr><th>${esc(nombreMes(d.m))}</th><th class="num">Nº</th><th class="num">Importe</th></tr></thead><tbody>
+    <tr class="sep"><td colspan="3">🏦 Banco</td></tr>
+    ${fila('Remesas enviadas', eur(d.remTotal), d.remRec ? d.remRec + ' recibos' : '—')}
+    ${fila('Cuotas marcadas como cobradas', eur(d.banco), d.nBanco)}
+    ${fila('Recibos devueltos', `<span class="mal">${eur(d.dev)}</span>`, d.nDev)}
+    <tr class="sep"><td colspan="3">💶 En mano</td></tr>
+    ${fila('Cuotas pagadas en mano', eur(d.mano), d.nMano)}
+    <tr class="sep"><td colspan="3">💰 Caja</td></tr>
+    ${Object.entries(d.porCat).map(([k, v]) => fila(esc(k), signo(v))).join('') || '<tr><td colspan="3" class="nota">Sin movimientos de caja este mes</td></tr>'}
+    ${fila('Total ingresos', `<span class="ok">${eur(d.ing)}</span>`)}${fila('Total gastos', `<span class="mal">${eur(-d.gas)}</span>`)}
+    ${fila('Saldo de caja a final de mes', eur(d.saldoFin))}
+    <tr class="sep"><td colspan="3">⏳ Lo que falta por cobrar (${esc(d.temp)}, a día de hoy)</td></tr>
+    ${fila('Cuotas pendientes o devueltas', `<span class="mal">${eur(d.falta)}</span>`, d.nFalta)}
+  </tbody></table></div>`;
+}
+ACC.imprimirCierre = () => {
+  const d = datosCierre(S.mesCierre || mesActual());
+  imprimir(`<div class="doc"><h1>CIERRE DE MES · ${esc(nombreMes(d.m).toUpperCase())}</h1><div class="sub">${esc(S.config.nombre_pena || 'Peña Valencianista de Muro')} · generado el ${new Date().toLocaleDateString('es-ES')}</div>
+    ${htmlCierre(d).replace(/<span class="(ok|mal)">/g, '<span>')}
+    <p class="firma">El tesorero${S.config.tesorero ? ': ' + esc(S.config.tesorero) : ''}</p></div>`);
+};
+// ---------- 8. EXTRACTO DEL BANCO
+const normTxt = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
+VISTAS.extracto = () => {
+  const e = S.ext;
+  const t = activa();
+  return `<div class="barra">${volver}<h1>Comprobar el extracto del banco</h1><span class="etq e-Cobrado">🔒 Solo tú</span></div>
+  <div class="tarjeta"><p>Descarga el extracto de la cuenta en <b>BS Online</b> (Cuentas → Movimientos → <b>Exportar a Excel</b>) y súbelo aquí.
+    La web busca en él las <b>devoluciones de recibos</b> y los <b>cobros</b> de cada socio y te propone qué marcar. No se cambia nada hasta que pulses «Aplicar».</p>
+    <input type="file" id="ext-file" accept=".xlsx,.xls,.csv,.txt" data-cambio="leerExtracto"> <span class="nota">El archivo no se sube a ningún sitio: se lee en tu ordenador.</span></div>
+  ${e ? `<div class="kpis"><div class="kpi"><div class="et">Movimientos leídos</div><div class="val">${e.filas}</div></div>
+    <div class="kpi"><div class="et">↺ Devoluciones encontradas</div><div class="val">${e.props.filter((p) => p.nuevo === 'Devuelto').length}</div></div>
+    <div class="kpi"><div class="et">✓ Cobros encontrados</div><div class="val">${e.props.filter((p) => p.nuevo === 'Cobrado').length}</div></div>
+    <div class="kpi"><div class="et">Remesas en el extracto</div><div class="val">${e.remesas.length}</div><div class="sub">${e.remesas.map((r) => eur(r.imp)).join(' · ')}</div></div></div>
+  ${e.props.length ? `<h2>Propuesta de cambios (temporada ${esc(t.nombre)})</h2>
+  <div class="tabla-env"><table><thead><tr><th><input type="checkbox" checked data-cambio="extTodos"></th><th>Fecha</th><th>Movimiento del banco</th><th class="num">Importe</th><th>Socio</th><th>Ahora</th><th>Pasará a</th></tr></thead><tbody>
+  ${e.props.map((p, i) => `<tr><td><input type="checkbox" class="ext-chk" data-i="${i}" ${p.ok ? 'checked' : 'disabled'}></td><td>${esc(p.fecha)}</td><td class="peq">${esc(p.texto.slice(0, 90))}</td><td class="num">${signo(p.imp)}</td>
+    <td><b>${esc(p.socio.nombre)}</b> <span class="nota">(${esc(p.por)})</span></td><td>${p.cuota ? etq(p.cuota.estado) : '<span class="nota">sin cuota</span>'}</td><td>${p.ok ? etq(p.nuevo) : '<span class="nota">ya está así</span>'}</td></tr>`).join('')}
+  </tbody></table></div>
+  <div class="acciones" style="justify-content:flex-start"><button class="btn" data-acc="aplicarExtracto">✓ Aplicar los marcados</button></div>` : '<p class="nota">No he encontrado ningún recibo de socio en el extracto.</p>'}
+  ${e.remesas.length ? `<div class="alerta">🏦 El extracto tiene ${e.remesas.length} abono(s) de remesa. Si ya ha pasado el plazo de devoluciones, puedes marcar como <b>cobradas</b> todas las cuotas que siguen «Pendientes» con IBAN correcto.
+    <button class="btn mini" data-acc="cobrarPendientesExt">Marcar pendientes como cobradas</button></div>` : ''}
+  ${e.sinSocio.length ? `<h2>Devoluciones que no sé de quién son (${e.sinSocio.length})</h2><p class="nota">Elige el socio y se añadirán a la propuesta.</p>
+  <div class="tabla-env"><table><thead><tr><th>Fecha</th><th>Movimiento</th><th class="num">Importe</th><th>¿De quién es?</th></tr></thead><tbody>
+  ${e.sinSocio.map((p, i) => `<tr><td>${esc(p.fecha)}</td><td class="peq">${esc(p.texto.slice(0, 100))}</td><td class="num">${signo(p.imp)}</td>
+    <td><select data-cambio="extAsignar" data-i="${i}"><option value="">—</option>${S.socios.filter((s) => s.activo).map((s) => `<option value="${s.num}">${esc(s.nombre)}</option>`).join('')}</select></td></tr>`).join('')}
+  </tbody></table></div>` : ''}` : ''}`;
+};
+CAMBIO.leerExtracto = async (el) => {
+  const f = el.files[0]; if (!f) return;
+  try {
+    const X = await xlsx();
+    const wb = X.read(await f.arrayBuffer(), { type: 'array', cellDates: true });
+    const filas = X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: '' });
+    S.ext = analizarExtracto(filas); pintar();
+    aviso(`Extracto leído: ${S.ext.filas} movimientos.`);
+  } catch (e) { aviso('No he podido leer el archivo: ' + e.message, true); }
+};
+function analizarExtracto(filas) {
+  let cab = filas.findIndex((r) => r.some((c) => /concepto/i.test(String(c))) && r.some((c) => /importe/i.test(String(c))));
+  let iCon = -1, iImp = -1, iFec = -1, extra = [];
+  if (cab >= 0) {
+    const h = filas[cab].map((c) => String(c).toLowerCase());
+    iCon = h.findIndex((c) => c.includes('concepto')); iImp = h.findIndex((c) => c.includes('importe'));
+    iFec = h.findIndex((c) => c.includes('fecha') || c.startsWith('f.') || c.includes('f. operativa'));
+    extra = h.map((c, i) => (/refer|observ|descrip|benefic|ordenante|mas datos|más datos/.test(c) ? i : -1)).filter((i) => i >= 0);
+  }
+  const datos = filas.slice(cab + 1).filter((r) => r.some((c) => c !== ''));
+  const t = activa(), cuotas = cuotasDe(t.nombre);
+  const nombres = S.socios.map((s) => ({ s, w: normTxt(s.nombre).split(/\s+/).filter((x) => x.length > 2) }));
+  const movs = [];
+  for (const r of datos) {
+    let imp = iImp >= 0 ? r[iImp] : r.find((c) => typeof c === 'number');
+    if (typeof imp === 'string') imp = Number(imp.replace(/\./g, '').replace(',', '.'));
+    if (!isFinite(imp) || imp === 0) continue;
+    const texto = (iCon >= 0 ? [r[iCon], ...extra.map((i) => r[i])] : r.filter((c) => typeof c === 'string')).join(' ').replace(/\s+/g, ' ').trim();
+    const fv = iFec >= 0 ? r[iFec] : r.find((c) => c instanceof Date);
+    const fecha = fv instanceof Date ? fv.toLocaleDateString('es-ES') : String(fv || '');
+    movs.push({ imp: Number(imp), texto, fecha });
+  }
+  const props = [], sinSocio = [], remesas = [];
+  for (const m of movs) {
+    const T = normTxt(m.texto);
+    const esDev = /DEVOLUC|DEVOL\.|IMPAGAD|RECHAZ|RETROCES|REEMBOLSO/.test(T) || (m.imp < 0 && /RECIBO|ADEUDO|SEPA/.test(T));
+    if (!esDev && m.imp > 0 && /REMESA|ADEUDOS|PRESENTAC|COBRO DE RECIBOS/.test(T)) { remesas.push(m); continue; }
+    let so = null, por = '';
+    const ref = T.match(/\bCL\s?(\d{3,4})\b/);
+    if (ref) { so = S.socios.find((s) => normTxt(s.mandato_ref).replace(/\s/g, '') === 'CL' + ref[1]); por = 'referencia ' + 'CL' + ref[1]; }
+    if (!so) {
+      const cand = nombres.filter((n) => n.w.length >= 2 && n.w.slice(-2).every((x) => T.includes(x)));
+      if (cand.length === 1) { so = cand[0].s; por = 'nombre'; }
+      else if (cand.length > 1) { const c2 = cand.filter((n) => n.w.every((x) => T.includes(x))); if (c2.length === 1) { so = c2[0].s; por = 'nombre'; } }
+    }
+    if (!so) { if (esDev) sinSocio.push(m); continue; }
+    const cuota = cuotas.find((c) => c.socio_num === so.num) || null;
+    const nuevo = esDev ? 'Devuelto' : 'Cobrado';
+    props.push({ ...m, socio: so, por, cuota, nuevo, ok: !!cuota && cuota.estado !== nuevo && !(nuevo === 'Cobrado' && cuota.estado === 'Pagado en mano') });
+  }
+  return { filas: movs.length, props, sinSocio, remesas };
+}
+CAMBIO.extTodos = (el) => document.querySelectorAll('.ext-chk:not(:disabled)').forEach((c) => { c.checked = el.checked; });
+CAMBIO.extAsignar = (el) => {
+  const i = Number(el.dataset.i), m = S.ext.sinSocio[i], so = socio(Number(el.value)); if (!so) return;
+  const cuota = cuotasDe(activa().nombre).find((c) => c.socio_num === so.num) || null;
+  S.ext.props.push({ ...m, socio: so, por: 'elegido por ti', cuota, nuevo: 'Devuelto', ok: !!cuota && cuota.estado !== 'Devuelto' });
+  S.ext.sinSocio.splice(i, 1); pintar();
+};
+ACC.aplicarExtracto = async (b) => {
+  const sel = [...document.querySelectorAll('.ext-chk:checked')].map((c) => S.ext.props[Number(c.dataset.i)]).filter((p) => p.ok && p.cuota);
+  if (!sel.length) return aviso('No hay nada marcado.', true);
+  if (!(await confirmar(`¿Aplicar ${sel.length} cambio(s)? ${sel.filter((p) => p.nuevo === 'Devuelto').length} devueltos y ${sel.filter((p) => p.nuevo === 'Cobrado').length} cobrados.`))) return;
+  b.disabled = true;
+  let n = 0;
+  for (const p of sel) {
+    const r = await sb.from('cuotas').update({ estado: p.nuevo }).eq('id', p.cuota.id);
+    if (!r.error) { n++; await registrar('Extracto del banco: ' + p.nuevo.toLowerCase(), p.socio.nombre, p.cuota.estado, p.nuevo); }
+  }
+  await cargar(); await cargarAdmin();
+  S.ext = null; pintar(); aviso(`${n} cuota(s) actualizadas desde el extracto.`);
+};
+ACC.cobrarPendientesExt = async () => {
+  const t = activa();
+  if (!(await confirmar(`¿Marcar como COBRADAS todas las cuotas de ${t.nombre} que siguen «Pendientes» y tienen el IBAN correcto? Las devueltas no se tocan.`))) return;
+  const r = await sb.rpc('marcar_cobrada', { p_temp: t.nombre });
+  if (fallo(r.error)) return;
+  await registrar('Cuotas marcadas como cobradas (extracto)', null, null, String(r.data));
+  await cargar(); await cargarAdmin(); pintar(); aviso(`${r.data} cuota(s) marcadas como cobradas.`);
+};
+// ---------- 9 y 10. MENSAJES A UN GRUPO Y AVISO EN MI PEÑA
+function destinatarios() {
+  const t = activa(), cs = cuotasDe(t.nombre);
+  const telSocio = (num) => S.priv[num]?.telefono || S.censo.find((c) => c.socio_num === num)?.telefono || '';
+  const deSocio = (s, extra = {}) => ({ nombre: s.nombre, tel: telLimpio(telSocio(s.num)), ...extra });
+  const deCenso = (c) => ({ nombre: c.nombre, tel: telLimpio(c.telefono || (c.socio_num ? S.priv[c.socio_num]?.telefono : '')) });
+  const vivos = S.censo.filter((c) => !c.baja && !c.nino);
+  const d = S.msg.dest;
+  let l = [];
+  if (d === 'deben' || d === 'devueltos') l = cs.filter((c) => c.personas > 0 && (d === 'deben' ? ['Pendiente', 'Devuelto'] : ['Devuelto']).includes(c.estado)).map((c) => deSocio(socio(c.socio_num), { importe: eur(importe(c)) }));
+  if (d === 'domiciliados') l = S.socios.filter((s) => s.activo).map((s) => deSocio(s));
+  if (d === 'metalico') l = vivos.filter((c) => pagoCenso(c) === 'metalico').map(deCenso);
+  if (d === 'todos') l = vivos.map(deCenso);
+  if (d === 'poblacion') l = vivos.filter((c) => c.poblacion === S.msg.pob).map(deCenso);
+  if (d === 'grupo') {
+    const g = S.grupos.find((x) => String(x.num) === String(S.msg.grupo));
+    const w = (n) => normTxt(n).split(/\s+/).filter(Boolean);
+    l = (g?.personas || []).map((n) => { const a = w(n); const c = vivos.find((x) => { const b = w(x.nombre); return b.join(' ') === a.join(' ') || (a.length >= 2 && b.length >= 2 && a.slice(-2).join(' ') === b.slice(-2).join(' ') && a[0][0] === b[0][0]); }); return c ? deCenso(c) : { nombre: n, tel: '' }; });
+  }
+  const vistos = new Set();
+  return l.filter((x) => { const k = x.tel || x.nombre; if (vistos.has(k)) return false; vistos.add(k); return true; });
+}
+const PLANTILLAS = {
+  deben: `Hola {nombre} 👋\n\nTe escribo de la *Peña Valencianista de Muro*. Nos consta pendiente la cuota de la temporada {temporada} ({importe}).\n\nCuando puedas, me dices cómo prefieres pagarla. ¡Gracias! 🦇🧡🖤`,
+  bus: `Hola {nombre} 👋\n\n🚌 Este domingo sale el autobús de la peña. ¿Te apunto?\n\nContéstame por aquí. ¡Amunt! 🦇`,
+  general: `Hola {nombre} 👋\n\n`,
+};
+VISTAS.mensajes = () => {
+  const lst = destinatarios(), con = lst.filter((x) => esMovil(x.tel)), sin = lst.filter((x) => !esMovil(x.tel));
+  const pobs = [...new Set(S.censo.map((c) => c.poblacion).filter(Boolean))].sort();
+  if (!S.msg.texto) S.msg.texto = PLANTILLAS[S.msg.dest === 'deben' || S.msg.dest === 'devueltos' ? 'deben' : 'general'];
+  const env = S.msg.enviados;
+  const av = (() => { try { return JSON.parse(S.ajustes.aviso_mipena || 'null'); } catch { return null; } })();
+  const dests = [['deben', 'Deben la cuota'], ['devueltos', 'Recibo devuelto'], ['metalico', 'Pagan en metálico'], ['domiciliados', 'Pagan por banco'], ['todos', 'Todos los socios'], ['poblacion', 'De un pueblo'], ['grupo', 'Un grupo de pases']];
+  return `<div class="barra">${volver}<h1>Mensajes</h1><span class="etq e-Cobrado">🔒 Solo tú</span></div>
+  <div class="tarjeta"><h2 style="margin-top:0">📌 Aviso fijado en «Mi peña»</h2>
+    <p class="nota">Les sale a todos los socios arriba del todo al entrar en «Mi peña».</p>
+    ${av?.texto ? `<div class="aviso-prev ${av.tipo === 'urgente' ? 'urgente' : ''}"><b>${av.tipo === 'urgente' ? '⚠️ Aviso importante' : '📌 Aviso de la peña'}</b><br>${esc(av.texto).replace(/\n/g, '<br>')}<div class="nota">Puesto el ${fecha(av.fecha)}${av.hasta ? ` · se quita solo el ${fecha(av.hasta)}` : ''}</div></div>` : '<p class="nota"><i>Ahora no hay ningún aviso puesto.</i></p>'}
+    <div class="form"><div class="campo ancho"><label>Texto del aviso</label><textarea id="av-txt" rows="3" maxlength="1000" placeholder="Ej.: El sábado 20 cena de Navidad de la peña en el bar. Apuntaos antes del jueves.">${esc(av?.texto || '')}</textarea></div>
+      <div class="campo"><label>Tipo</label><select id="av-tipo"><option value="info">📌 Normal</option><option value="urgente" ${av?.tipo === 'urgente' ? 'selected' : ''}>⚠️ Importante (en rojo)</option></select></div>
+      <div class="campo"><label>Quitarlo solo el día (opcional)</label><input type="date" id="av-hasta" value="${esc(av?.hasta?.slice(0, 10) || '')}"></div></div>
+    <div class="acciones" style="justify-content:flex-start"><button class="btn" data-acc="guardarAviso">Publicar aviso</button>${av?.texto ? '<button class="btn gris" data-acc="quitarAviso">Quitar aviso</button>' : ''}</div></div>
+  <div class="tarjeta"><h2 style="margin-top:0">💬 WhatsApp a un grupo de socios</h2>
+    <p class="nota">Eliges a quién, escribes el mensaje una vez y te sale un botón por persona: pulsas, se abre su chat con el mensaje ya escrito y le das a enviar. <b>{nombre}</b>, <b>{importe}</b> y <b>{temporada}</b> se cambian solos.</p>
+    <div class="chips">${dests.map(([k, t]) => `<button class="chip ${S.msg.dest === k ? 'activo' : ''}" data-acc="msgDest" data-d="${k}">${t}</button>`).join('')}</div>
+    ${S.msg.dest === 'poblacion' ? `<select class="celda" data-cambio="msgPob"><option value="">Elige pueblo…</option>${pobs.map((p) => `<option ${S.msg.pob === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>` : ''}
+    ${S.msg.dest === 'grupo' ? `<select class="celda" data-cambio="msgGrupo"><option value="">Elige grupo…</option>${S.grupos.map((g) => `<option value="${g.num}" ${String(S.msg.grupo) === String(g.num) ? 'selected' : ''}>Grupo ${g.num}</option>`).join('')}</select>` : ''}
+    <div class="form"><div class="campo ancho"><label>Mensaje <span class="nota">· plantillas: <a href="#" data-acc="msgPlantilla" data-p="deben">cuota</a> · <a href="#" data-acc="msgPlantilla" data-p="bus">autobús</a> · <a href="#" data-acc="msgPlantilla" data-p="general">en blanco</a></span></label>
+      <textarea id="msg-txt" rows="7" data-tecleo="msgTxt">${esc(S.msg.texto)}</textarea></div></div>
+    <p><b>${con.length}</b> con móvil · ${Object.keys(env).filter((k) => con.some((x) => x.tel === k)).length} enviados${sin.length ? ` · <span class="mal">${sin.length} sin móvil</span>` : ''}</p>
+    <div class="msg-lista">${con.map((x) => `<div class="msg-p ${env[x.tel] ? 'hecho' : ''}"><div><b>${esc(x.nombre)}</b><div class="nota mono">${esc(x.tel)}${x.importe ? ' · ' + x.importe : ''}</div></div>
+      <button class="btn ${env[x.tel] ? 'gris' : ''} chico" data-acc="msgEnviar" data-tel="${x.tel}">${env[x.tel] ? '✓ Enviado' : '💬 Enviar'}</button></div>`).join('') || '<p class="nota">Nadie en este grupo.</p>'}</div>
+    ${sin.length ? `<details><summary class="nota">Sin móvil (${sin.length})</summary><p class="peq">${sin.map((x) => esc(x.nombre)).join(' · ')}</p></details>` : ''}
+    ${Object.keys(env).length ? '<button class="btn gris chico" data-acc="msgReset">Empezar de nuevo</button>' : ''}</div>`;
+};
+ACC.msgDest = (b) => { S.msg.dest = b.dataset.d; S.msg.enviados = {}; if (Object.values(PLANTILLAS).includes(S.msg.texto)) S.msg.texto = PLANTILLAS[['deben', 'devueltos'].includes(b.dataset.d) ? 'deben' : 'general']; pintar(); };
+CAMBIO.msgPob = (el) => { S.msg.pob = el.value; pintar(); };
+CAMBIO.msgGrupo = (el) => { S.msg.grupo = el.value; pintar(); };
+TECLEO.msgTxt = (el) => { S.msg.texto = el.value; };
+ACC.msgPlantilla = (b, e) => { e?.preventDefault?.(); S.msg.texto = PLANTILLAS[b.dataset.p]; pintar(); };
+ACC.msgReset = () => { S.msg.enviados = {}; pintar(); };
+ACC.msgEnviar = (b) => {
+  const x = destinatarios().find((d) => d.tel === b.dataset.tel); if (!x) return;
+  const txt = S.msg.texto.replaceAll('{nombre}', nombrePila(x.nombre)).replaceAll('{importe}', x.importe || '').replaceAll('{temporada}', activa().nombre);
+  window.open(`https://api.whatsapp.com/send?phone=34${x.tel}&text=${encodeURIComponent(txt)}`, '_blank', 'noopener');
+  S.msg.enviados[x.tel] = true;
+  b.textContent = '✓ Enviado'; b.classList.add('gris'); b.closest('.msg-p')?.classList.add('hecho');
+};
+ACC.guardarAviso = async () => {
+  const texto = val('av-txt');
+  if (!texto) return aviso('Escribe el aviso.', true);
+  const v = JSON.stringify({ texto, tipo: $('#av-tipo').value, fecha: new Date().toISOString(), hasta: val('av-hasta') ? val('av-hasta') + 'T23:59:59' : null });
+  const r = await sb.from('ajustes_publicos').upsert({ clave: 'aviso_mipena', valor: v });
+  if (fallo(r.error)) return;
+  S.ajustes.aviso_mipena = v; await registrar('Aviso en Mi peña', null, null, texto.slice(0, 200));
+  pintar(); aviso('Aviso publicado en «Mi peña».');
+};
+ACC.quitarAviso = async () => {
+  const r = await sb.from('ajustes_publicos').upsert({ clave: 'aviso_mipena', valor: null });
+  if (fallo(r.error)) return;
+  S.ajustes.aviso_mipena = null; pintar(); aviso('Aviso quitado.');
+};
+// ---------- 11. COPIA DE SEGURIDAD CIFRADA Y RESTAURAR
+const TABLAS_COPIA = ['temporadas', 'bancos', 'config', 'socios', 'socios_privado', 'cuotas', 'censo', 'abonos', 'abonos_privado', 'grupos', 'partidos_pena', 'asignaciones', 'caja', 'notas_socio', 'remesas', 'ajustes_publicos', 'historial'];
+const CLAVE_TABLA = { socios_privado: 'num', abonos_privado: 'abono_id', bancos: 'codigo', temporadas: 'nombre', config: 'id', ajustes_publicos: 'clave', notas_socio: 'clave', censo: 'num', socios: 'num' };
+const b64 = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s); };
+const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+async function claveDe(pass, salt) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 250000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+VISTAS.seguridad = () => {
+  const min = minutosInactividad();
+  const ult = (() => { try { return localStorage.getItem('ultima_copia') || ''; } catch { return ''; } })();
+  return `<div class="barra">${volver}<h1>Seguridad y copias</h1><span class="etq e-Cobrado">🔒 Solo tú</span></div>
+  <div class="tarjeta"><h2 style="margin-top:0">💾 Copia de seguridad con contraseña</h2>
+    <p>Descarga <b>todo</b> (socios, IBAN, cuotas, lista, abonos, pases, caja, notas…) en un archivo cifrado. Sin la contraseña nadie puede abrirlo, ni aunque lo encuentre.</p>
+    <p class="nota">Última copia desde este ordenador: <b>${ult ? fechaHora(ult) : 'nunca'}</b>. Guárdala en un pendrive o en tu nube. <b>Si olvidas la contraseña, la copia no se puede abrir.</b></p>
+    <div class="form"><div class="campo"><label>Contraseña (mínimo 8)</label><input type="password" id="cp-p1" autocomplete="new-password"></div>
+      <div class="campo"><label>Repítela</label><input type="password" id="cp-p2" autocomplete="new-password"></div></div>
+    <div class="acciones" style="justify-content:flex-start"><button class="btn" data-acc="hacerCopia">⬇ Descargar copia cifrada</button><button class="btn gris" data-acc="copiaExcel">⬇ Copia en Excel (sin cifrar)</button></div></div>
+  <div class="tarjeta"><h2 style="margin-top:0">♻️ Restaurar una copia</h2>
+    <p>Si algo se rompe o se borra por error, recupera los datos de una copia. Lo que había en la copia vuelve a su sitio; lo que hayas creado después se mantiene.</p>
+    <div class="form"><div class="campo ancho"><label>Archivo de copia (.pvm)</label><input type="file" id="rs-file" accept=".pvm,.json"></div>
+      <div class="campo"><label>Contraseña de la copia</label><input type="password" id="rs-p" autocomplete="off"></div></div>
+    <div class="acciones" style="justify-content:flex-start"><button class="btn negro" data-acc="leerCopia">Abrir la copia</button></div></div>
+  <div class="tarjeta"><h2 style="margin-top:0">⏱ Cerrar la sesión sola</h2>
+    <p>Si dejas la web abierta sin usarla, se cierra sola pasado este tiempo (te avisa 1 minuto antes). Vale para todos los usuarios de este ordenador.</p>
+    <select class="celda" data-cambio="minInact">${[[10, '10 minutos'], [20, '20 minutos'], [30, '30 minutos'], [60, '1 hora'], [0, 'Nunca']].map(([v, t]) => `<option value="${v}" ${min === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+  <div class="tarjeta"><h2 style="margin-top:0">🔑 Accesos</h2>
+    <p>Para bloquear a un usuario o ver la web como él, ve a <a href="#usuarios">Usuarios</a>. Para desactivar «Mi peña» de un socio o ver quién entra, ve al <a href="#registro">Registro</a>.</p></div>`;
+};
+ACC.hacerCopia = async (b) => {
+  const p1 = $('#cp-p1').value, p2 = $('#cp-p2').value;
+  if (p1.length < 8) return aviso('La contraseña debe tener al menos 8 caracteres.', true);
+  if (p1 !== p2) return aviso('Las contraseñas no coinciden.', true);
+  b.disabled = true; aviso('Preparando la copia…');
+  try {
+    const datos = {};
+    for (const t of TABLAS_COPIA) { const r = await sb.from(t).select('*').range(0, 49999); if (r.error) throw r.error; datos[t] = r.data; }
+    const plano = new TextEncoder().encode(JSON.stringify({ app: 'tesoreria-pvm', creada: new Date().toISOString(), por: S.yo.nombre || S.yo.email, datos }));
+    const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+    const cif = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await claveDe(p1, salt), plano));
+    const blob = new Blob([JSON.stringify({ formato: 'pvm-cifrado', v: 1, salt: b64(salt), iv: b64(iv), datos: b64(cif) })], { type: 'application/octet-stream' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `copia_peña_${sello()}.pvm`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    try { localStorage.setItem('ultima_copia', new Date().toISOString()); } catch { /* nada */ }
+    $('#cp-p1').value = ''; $('#cp-p2').value = '';
+    await registrar('Copia de seguridad cifrada');
+    aviso('Copia descargada. Guárdala bien y no olvides la contraseña.'); pintar();
+  } catch (e) { aviso('No se ha podido hacer la copia: ' + (e.message || e), true); }
+  b.disabled = false;
+};
+ACC.leerCopia = async () => {
+  const f = $('#rs-file').files[0]; if (!f) return aviso('Elige el archivo de la copia.', true);
+  let c;
+  try {
+    const env = JSON.parse(await f.text());
+    if (env.formato !== 'pvm-cifrado') throw new Error('formato');
+    const plano = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(env.iv) }, await claveDe($('#rs-p').value, unb64(env.salt)), unb64(env.datos));
+    c = JSON.parse(new TextDecoder().decode(plano));
+  } catch { return aviso('No se puede abrir: la contraseña no es correcta o el archivo no es una copia de la peña.', true); }
+  S._copia = c;
+  abrirModal(`<h2>♻️ Restaurar copia</h2><p>Copia del <b>${fechaHora(c.creada)}</b>${c.por ? ' hecha por ' + esc(c.por) : ''}. Contiene:</p>
+    <div class="tabla-env"><table><tbody>${TABLAS_COPIA.filter((t) => c.datos[t]).map((t) => `<tr><td>${esc(t)}</td><td class="num">${c.datos[t].length}</td></tr>`).join('')}</tbody></table></div>
+    <p class="mal">Lo que hay ahora en la web y también está en la copia se sustituirá por la versión de la copia. Antes de seguir, te recomiendo hacer una copia de lo que hay ahora.</p>
+    <div class="acciones"><button class="btn gris" data-acc="cerrar">Cancelar</button><button class="btn rojo" data-acc="restaurarCopia">Restaurar</button></div>`);
+};
+ACC.restaurarCopia = async (b) => {
+  const c = S._copia; if (!c) return;
+  if (!(await confirmar('¿Seguro? Se sustituirán los datos por los de la copia.', { si: 'Sí, restaurar', peligro: true }))) return;
+  b.disabled = true; const fallos = [];
+  for (const t of TABLAS_COPIA) {
+    if (t === 'historial') continue;
+    const filas = c.datos[t] || []; if (!filas.length) continue;
+    for (let i = 0; i < filas.length; i += 500) {
+      const r = await sb.from(t).upsert(filas.slice(i, i + 500), CLAVE_TABLA[t] ? { onConflict: CLAVE_TABLA[t] } : undefined);
+      if (r.error) { fallos.push(`${t}: ${r.error.message}`); break; }
+    }
+  }
+  await registrar('Copia restaurada', null, null, c.creada);
+  S._copia = null; cerrarModal(); await cargar(); await cargarAdmin(); pintar();
+  if (fallos.length) abrirModal(`<h2>Restaurada con avisos</h2><p>Algunas partes no se pudieron recuperar (normalmente porque son de temporadas ya cerradas, que no se pueden tocar):</p><ul>${fallos.map((x) => `<li class="peq">${esc(x)}</li>`).join('')}</ul><div class="acciones"><button class="btn" data-acc="cerrar">Vale</button></div>`);
+  else aviso('Copia restaurada.');
+};
+// ---------- 12. CERRAR SESIÓN POR INACTIVIDAD
+function minutosInactividad() { try { const v = localStorage.getItem('min_inactividad'); return v === null ? 20 : Number(v); } catch { return 20; } }
+CAMBIO.minInact = (el) => { try { localStorage.setItem('min_inactividad', el.value); } catch { /* nada */ } ultimoUso = Date.now(); aviso(Number(el.value) ? `La sesión se cerrará tras ${el.value} minutos sin usarla.` : 'La sesión ya no se cerrará sola.'); };
+let ultimoUso = Date.now(), avisadoCierre = false;
+['click', 'keydown', 'mousemove', 'touchstart', 'scroll'].forEach((ev) => window.addEventListener(ev, () => { ultimoUso = Date.now(); if (avisadoCierre) { avisadoCierre = false; $('#aviso-cierre')?.remove(); } }, { passive: true }));
+setInterval(async () => {
+  const min = minutosInactividad();
+  if (!S.yo || !min) return;
+  const parado = (Date.now() - ultimoUso) / 60000;
+  if (parado >= min) { try { sessionStorage.setItem('cerrada_inactividad', '1'); } catch { /* nada */ } await sb.auth.signOut(); location.hash = ''; location.reload(); return; }
+  if (parado >= min - 1 && !avisadoCierre) { avisadoCierre = true; document.body.insertAdjacentHTML('beforeend', '<div id="aviso-cierre">⏱ La sesión se cerrará en 1 minuto por inactividad. Mueve el ratón o toca la pantalla para seguir.</div>'); }
+}, 15000);

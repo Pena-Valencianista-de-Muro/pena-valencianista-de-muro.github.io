@@ -403,3 +403,27 @@ body.modo-acceso.con-foto { animation: aparecer .8s ease; }
 body.oscuro .etq.e-Metal{background:#4a3210;color:#ffc46b}
 details.fuera-lista{display:block}
 details.fuera-lista summary{cursor:pointer}
+
+/* ===== Herramientas del administrador ===== */
+.p-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin:12px 0 16px}
+.p-tarj{position:relative;text-align:left;border:1px solid var(--borde,#e5e5e5);background:var(--tarjeta,#fff);border-radius:16px;padding:14px;cursor:pointer;font:inherit;color:inherit;transition:transform .15s,box-shadow .15s}
+.p-tarj:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(0,0,0,.08)}
+.p-tarj .p-ico{font-size:1.3rem}.p-tarj .p-n{font-size:1.9rem;font-weight:800;line-height:1.1;margin-top:4px;color:#9aa0a6}
+.p-tarj.hay .p-n{color:var(--naranja,#f39200)}.p-tarj.hay{border-color:#f5c77a;background:linear-gradient(180deg,#fff,#fff8ec)}
+.p-tarj .p-t{font-size:.85rem;opacity:.8}
+body.oscuro .p-tarj{background:#1c1c1c;border-color:#333}body.oscuro .p-tarj.hay{background:linear-gradient(180deg,#1c1c1c,#2a2112)}
+.p-fila{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:18px}
+.p-mini{padding:14px}.p-mini .et{font-size:.78rem;text-transform:uppercase;letter-spacing:.04em;opacity:.7;margin-bottom:4px}
+.nota-priv{margin-top:14px;padding:12px;border-radius:12px;background:#fffbe9;border:1px dashed #e6c35c}
+.nota-priv label{display:block;font-weight:600;margin-bottom:6px}.nota-priv textarea{width:100%;margin-bottom:6px}
+body.oscuro .nota-priv{background:#2a2410;border-color:#6b5a1d}
+#banda-vercomo{position:sticky;top:0;z-index:200;background:#111;color:#ffb347;text-align:center;padding:8px 12px;font-size:.9rem}
+#banda-vercomo .btn{margin-left:10px}
+#aviso-cierre{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:300;background:#b3261e;color:#fff;padding:12px 18px;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.25);max-width:92vw;text-align:center}
+.msg-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px;margin:10px 0}
+.msg-p{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid var(--borde,#e5e5e5);border-radius:12px;padding:8px 10px}
+.msg-p.hecho{opacity:.55}
+.aviso-prev{background:#fff7e6;border:1px solid #f5c77a;border-radius:12px;padding:10px 12px;margin:8px 0}
+.aviso-prev.urgente{background:#fdecea;border-color:#e9a39a}
+body.oscuro .aviso-prev{background:#2a2112}
+table.cierre tr.sep td{background:rgba(243,146,0,.1);font-weight:700}
