@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import {
   ESTADOS, esc, limpiarIban, ibanValido, ibanBonito, mascara, idAcreedor, eur, fecha, fechaHora, hoyIso, sello,
   xmlSepa, csv, urlWhatsapp, siguienteTemporada, nombrePila,
-} from './util.js?v=28';
+} from './util.js?v=29';
 
 const SUPABASE_URL = 'https://ejxdgyrffengmkmpuvjh.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVqeGRneXJmZmVuZ21rbXB1dmpoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyODA0NjEsImV4cCI6MjExMTg1NjQ2MX0.m6wO0dhs46PGZoP1Ho21FmxE-enRTH2XTrC2AMUcwIQ';
@@ -322,7 +322,7 @@ const DOMINIO_USUARIOS = '@pvmuro.local';
 const aCorreo = (u) => { const t = String(u || '').trim().toLowerCase(); return t.includes('@') ? t : t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9._-]/g, '') + DOMINIO_USUARIOS; };
 const verUsuario = (e) => String(e || '').endsWith(DOMINIO_USUARIOS) ? String(e).slice(0, -DOMINIO_USUARIOS.length) : e;
 // ---------- actualización automática: si hay versión nueva publicada, recarga sola
-const VERSION_APP = 28;
+const VERSION_APP = 29;
 (async () => {
   try {
     const v = Number((await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text())).trim());
@@ -1347,13 +1347,16 @@ ACC.aprobarAlta = async (b) => {
   if (fallo(r.error)) { b.disabled = false; return; }
   if (pers > 0 && !t.cerrada) await sb.from('cuotas').insert({ temporada: t.nombre, socio_num: num, personas: pers, estado: 'Pendiente' });
   await sb.from('solicitudes_alta').update({ estado: 'aprobada', revisado: new Date().toISOString(), socio_num: num }).eq('id', a.id);
-  await registrar('Alta', nombre, null, `Nº ${num} · ${mand} · formulario web`);
+  const numLista = Math.max(0, ...S.censo.map((c) => c.num)) + 1;
+  await sb.from('censo').insert({ num: numLista, antiguedad: Math.max(0, ...S.censo.map((c) => c.antiguedad || 0)) + 1, nombre, dni: (val('al-dni') || a.dni || '').toUpperCase() || null,
+    direccion: (val('al-dir') || a.direccion || '').toUpperCase() || null, poblacion: (a.poblacion || '').toUpperCase() || null, telefono: val('al-tel') || a.telefono || null, socio_num: num });
+  await registrar('Alta', nombre, null, `Nº ${numLista} en la lista · ${mand} · formulario web`);
   const tel = val('al-tel');
   await cargar(); pintar();
-  abrirModal(`<h2>✅ ${esc(nombre)} es socio nº ${num}</h2><p>Mandato <b>${esc(mand)}</b>. Su cuota de ${esc(t.nombre)} (${pers} persona/s) ya está en «Pendiente».</p>
+  abrirModal(`<h2>✅ ${esc(nombre)} es socio nº ${numLista}</h2><p>Mandato <b>${esc(mand)}</b>. Su cuota de ${esc(t.nombre)} (${pers} persona/s) ya está en «Pendiente».</p>
     <p class="nota">Guarda la orden firmada en PDF para tus archivos.</p>
     <div class="acciones" style="flex-wrap:wrap"><button class="btn gris" data-acc="imprimirMandatoSocio" data-id="${a.id}" data-num="${num}" data-m="${esc(mand)}">Guardar orden firmada (PDF)</button>
-      ${tel ? `<a class="btn gris" target="_blank" rel="noopener" href="${esc(urlWhatsapp(tel, `¡Hola ${nombrePila(nombre)}! Ya eres socio nº ${num} de la Peña Valencianista de Muro. ¡Bienvenido y Amunt Valencia! 🦇`))}">Darle la bienvenida por WhatsApp</a>` : ''}
+      ${tel ? `<a class="btn gris" target="_blank" rel="noopener" href="${esc(urlWhatsapp(tel, `¡Hola ${nombrePila(nombre)}! Ya eres socio nº ${numLista} de la Peña Valencianista de Muro. Entra en «Mi peña» con tu DNI y tu primer apellido: ${urlMiPena()} ¡Bienvenido y Amunt Valencia! 🦇`))}">Darle la bienvenida por WhatsApp</a>` : ''}
       <span style="flex:1"></span>${S.altas.length ? '<button class="btn" data-acc="verAltas">Siguiente solicitud</button>' : '<button class="btn" data-acc="cerrar">Hecho</button>'}</div>`);
   S._altaAprobada = { ...a, nombre, iban, personas: pers, socio_num: num };
 };
@@ -1389,8 +1392,8 @@ ACC.enviarMiPena = () => {
     `Vuestra página de socio, siempre en el móvil 👇\n\n` +
     `👉 ${urlMiPena()}\n\n` +
     `🔐 *¿CÓMO ENTRO?*\n` +
-    `1️⃣ Tu *primer apellido*\n` +
-    `2️⃣ Las *4 últimas cifras* de la cuenta donde te cobran la cuota\n` +
+    `1️⃣ Tu *DNI*\n` +
+    `2️⃣ Tu *primer apellido*\n` +
     `_Solo la primera vez: después el móvil te recuerda._\n\n` +
     `✨ *¿QUÉ VAS A ENCONTRAR?*\n` +
     `🧾 Tu cuota y el justificante de pago\n` +
@@ -1401,7 +1404,7 @@ ACC.enviarMiPena = () => {
     `💡 _Truco: guárdala en la pantalla de inicio y tendrás la app de la peña._\n` +
     `${WA_PIE}`;
   abrirModal(`<h2>📲 «Mi peña» para todos los socios</h2>
-    <p>Un solo mensaje al grupo de WhatsApp. Cada socio entra con su apellido y las 4 últimas cifras de su cuenta, y la primera vez deja su móvil.</p>
+    <p>Un solo mensaje al grupo de WhatsApp. Cada socio entra con su DNI y su primer apellido (si la peña no tiene su DNI, con las 4 últimas cifras de su cuenta). La primera vez deja su móvil.</p>
     <div class="form"><div class="campo ancho"><label>Mensaje</label><textarea id="ges-msg" rows="20">${esc(msg)}</textarea></div></div>
     <div class="acciones"><a class="btn gris" href="${esc(urlMiPena())}" target="_blank" rel="noopener">Ver la página</a><span style="flex:1"></span>
       <button class="btn gris" data-acc="copiarGes">Copiar</button>

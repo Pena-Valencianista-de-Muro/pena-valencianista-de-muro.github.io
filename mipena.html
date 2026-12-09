@@ -233,6 +233,8 @@
   .nota-metal{display:none;background:#fff;border-radius:18px;padding:14px 16px;font-size:14px;line-height:1.45;box-shadow:0 6px 22px rgba(0,0,0,.08)}
   body.es-metalico .nota-metal{display:block}
   body.es-metalico .acciones-g{display:none}
+  .enlace-alt{display:block;width:100%;margin-top:12px;background:none;border:0;color:#d46f00;font:inherit;font-size:13.5px;font-weight:600;text-decoration:underline;cursor:pointer;padding:6px}
+  #e-dni.oculto,label.oculto{display:none}
 </style>
 </head>
 <body>
@@ -245,12 +247,14 @@
     <div class="caja">
       <h2>Entra en tu página de socio</h2>
       <p style="margin:0;color:#555;font-size:14.5px">Solo la primera vez. Después tu móvil te recordará.</p>
+      <label for="e-dni">Tu DNI</label><input id="e-dni" autocomplete="off" placeholder="12345678Z" style="text-transform:uppercase">
       <label for="e-apellido">Tu primer apellido</label><input id="e-apellido" autocomplete="family-name" placeholder="Ej.: García">
       <div id="bloque-nombre" class="oculto"><label for="e-nombre">Tu nombre <small>(hay varios socios con ese apellido)</small></label><input id="e-nombre" autocomplete="given-name"></div>
-      <label for="e-cifras">4 últimas cifras <small>de tu cuenta si te cobran por banco, o de tu DNI si pagas en mano</small></label>
-      <input id="e-cifras" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="1234">
+      <div id="bloque-cifras" class="oculto"><label for="e-cifras">4 últimas cifras de tu cuenta <small>(donde te cobran la cuota)</small></label>
+      <input id="e-cifras" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="1234"></div>
       <div class="error" id="err-entrar"></div>
       <button class="btn principal" id="b-entrar">Entrar</button>
+      <button type="button" class="enlace-alt" id="b-modo">¿La peña no tiene tu DNI? Entra con las cifras de tu cuenta</button>
       <p style="font-size:12.5px;color:#777;margin:12px 0 0">¿No te deja entrar? Pídele tu enlace personal al tesorero.</p>
     </div>
   </section>
@@ -375,7 +379,7 @@
 <div id="justificante"></div>
 <script>
 // actualización automática de la página
-const VERSION_MIPENA = 28;
+const VERSION_MIPENA = 29;
 fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()).then(async (t) => {
   const v = Number(t.trim()); let ya = null; try { ya = sessionStorage.getItem('mp_recargado'); } catch { /* nada */ }
   if (v > VERSION_MIPENA && ya !== String(v)) { try { sessionStorage.setItem('mp_recargado', String(v)); } catch { /* nada */ } await fetch('mipena.html', { cache: 'reload' }).catch(() => {}); location.reload(); }
@@ -430,7 +434,8 @@ fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()
     const b = $('#b-entrar'); b.disabled = true; b.textContent = 'Comprobando…';
     try {
       const r = await fetch(URL_FN, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY, Authorization: 'Bearer ' + KEY },
-        body: JSON.stringify({ accion: 'entrar', apellido: $('#e-apellido').value, cifras: $('#e-cifras').value, nombre: $('#e-nombre').value }) }).then((x) => x.json());
+        body: JSON.stringify(modoCifras ? { accion: 'entrar', apellido: $('#e-apellido').value, cifras: $('#e-cifras').value, nombre: $('#e-nombre').value }
+          : { accion: 'entrar', dni: $('#e-dni').value, apellido: $('#e-apellido').value, nombre: $('#e-nombre').value }) }).then((x) => x.json());
       if (r.necesitaNombre) { $('#bloque-nombre').classList.remove('oculto'); $('#e-nombre').focus(); throw new Error('Hay varios socios con esos datos. Escribe también tu nombre.'); }
       if (r.error) throw new Error(r.error);
       token = r.token; guardado.poner(token); await cargar();
@@ -439,6 +444,15 @@ fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()
   }
   $('#b-entrar').addEventListener('click', entrar);
   $('#e-cifras').addEventListener('keydown', (e) => { if (e.key === 'Enter') entrar(); });
+  $('#e-apellido').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !modoCifras) entrar(); });
+  let modoCifras = false;
+  $('#b-modo').addEventListener('click', () => {
+    modoCifras = !modoCifras;
+    $('#bloque-cifras').classList.toggle('oculto', !modoCifras);
+    $('#e-dni').closest('.caja').querySelector('label[for="e-dni"]').classList.toggle('oculto', modoCifras); $('#e-dni').classList.toggle('oculto', modoCifras);
+    $('#b-modo').textContent = modoCifras ? 'Mejor entro con mi DNI' : '¿La peña no tiene tu DNI? Entra con las cifras de tu cuenta';
+    $('#err-entrar').style.display = 'none';
+  });
   $('#b-salir').addEventListener('click', () => { guardado.quitar(); token = ''; ir('entrar'); });
 
   // ---------- teléfono

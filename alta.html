@@ -69,7 +69,7 @@
       <label for="nombre">Nombre y apellidos *</label><input id="nombre" autocomplete="name" required>
       <div class="fila">
         <div><label for="telefono">Teléfono móvil *</label><input id="telefono" type="tel" inputmode="tel" autocomplete="tel" required></div>
-        <div><label for="dni">DNI <small>(opcional)</small></label><input id="dni" autocomplete="off"></div>
+        <div><label for="dni">DNI o NIE *</label><input id="dni" autocomplete="off" required placeholder="12345678Z" style="text-transform:uppercase"><div id="dni-msg" style="font-size:12.5px;margin-top:4px"></div></div>
       </div>
       <label for="email">Correo electrónico <small>(opcional)</small></label><input id="email" type="email" autocomplete="email">
       <div class="fila">
@@ -184,6 +184,7 @@
     const v = (id) => $('#' + id).value.trim();
     if (v('nombre').split(/\s+/).length < 2) return error('Escribe tu nombre y apellidos.');
     if (v('telefono').replace(/\D/g, '').length < 9) return error('Escribe tu teléfono móvil.');
+    if (dniValido(v('dni')) !== true) return error(dniValido(v('dni')) || 'Escribe tu DNI.');
     if (!ibanValido(v('iban'))) return error('El IBAN no es correcto. Revísalo.');
     if (!$('#acepta').checked) return error('Marca la casilla para aceptar las condiciones.');
     if (trazos < 15) return error('Falta tu firma en el recuadro.');
@@ -209,6 +210,20 @@
     $('#form').classList.remove('oculto'); ajustar(); total();
   }).catch(() => { $('#cargando').textContent = 'No se ha podido cargar el formulario. Comprueba la conexión.'; });
 })();
+
+  function dniValido(t) {
+    const s = String(t || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
+    if (!s) return 'Escribe tu DNI o NIE.';
+    const m = s.match(/^([XYZ]?)(\d{7,8})([A-Z])$/);
+    if (!m) return 'El DNI debe tener 8 números y una letra (o NIE: X/Y/Z, 7 números y letra).';
+    const n = Number(({ X: '0', Y: '1', Z: '2' }[m[1]] || '') + m[2]);
+    return 'TRWAGMYFPDXBNJZSQVHLCKE'[n % 23] === m[3] ? true : 'La letra del DNI no es correcta. Revísalo.';
+  }
+  document.getElementById('dni').addEventListener('input', (e) => {
+    const r = dniValido(e.target.value), out = document.getElementById('dni-msg');
+    out.textContent = !e.target.value ? '' : r === true ? '✓ DNI correcto' : (e.target.value.replace(/\W/g, '').length >= 9 ? r : '');
+    out.style.color = r === true ? '#1e7d3c' : '#b3261e';
+  });
 </script>
 </body>
 </html>
