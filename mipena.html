@@ -230,6 +230,9 @@
   @keyframes avisoMp{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
   #banda-vista{position:sticky;top:0;z-index:50;background:#111;color:#ffb347;padding:10px 14px;font-size:.85rem;text-align:center}
   body.vista-admin #b-salir,body.vista-admin #b-inst-panel{display:none}
+  .nota-metal{display:none;background:#fff;border-radius:18px;padding:14px 16px;font-size:14px;line-height:1.45;box-shadow:0 6px 22px rgba(0,0,0,.08)}
+  body.es-metalico .nota-metal{display:block}
+  body.es-metalico .acciones-g{display:none}
 </style>
 </head>
 <body>
@@ -244,7 +247,7 @@
       <p style="margin:0;color:#555;font-size:14.5px">Solo la primera vez. Después tu móvil te recordará.</p>
       <label for="e-apellido">Tu primer apellido</label><input id="e-apellido" autocomplete="family-name" placeholder="Ej.: García">
       <div id="bloque-nombre" class="oculto"><label for="e-nombre">Tu nombre <small>(hay varios socios con ese apellido)</small></label><input id="e-nombre" autocomplete="given-name"></div>
-      <label for="e-cifras">Las 4 últimas cifras de tu cuenta <small>(donde te cobran la cuota)</small></label>
+      <label for="e-cifras">4 últimas cifras <small>de tu cuenta si te cobran por banco, o de tu DNI si pagas en mano</small></label>
       <input id="e-cifras" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="1234">
       <div class="error" id="err-entrar"></div>
       <button class="btn principal" id="b-entrar">Entrar</button>
@@ -283,6 +286,7 @@
       <div class="card ticket revela" id="c-pase"></div>
       <div class="card revela" id="c-liga"></div>
       <div class="titulo-z" id="sec-gestiones">Mis gestiones</div>
+      <div class="nota-metal">Como pagas la cuota en mano, para cualquier cambio (personas, darte de baja o domiciliarla en el banco) habla directamente con el tesorero. 🤝</div>
       <div class="acciones-g revela">
         <button data-ir="cuenta"><div class="c">🏦</div>Cambiar cuenta</button>
         <button data-ir="personas"><div class="c">👨‍👩‍👧</div>Personas</button>
@@ -371,7 +375,7 @@
 <div id="justificante"></div>
 <script>
 // actualización automática de la página
-const VERSION_MIPENA = 27;
+const VERSION_MIPENA = 28;
 fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()).then(async (t) => {
   const v = Number(t.trim()); let ya = null; try { ya = sessionStorage.getItem('mp_recargado'); } catch { /* nada */ }
   if (v > VERSION_MIPENA && ya !== String(v)) { try { sessionStorage.setItem('mp_recargado', String(v)); } catch { /* nada */ } await fetch('mipena.html', { cache: 'reload' }).catch(() => {}); location.reload(); }
@@ -515,7 +519,7 @@ fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()
     const c = info.cuotas.find((x) => x.temporada === temporada); if (!c) return;
     $('#justificante').innerHTML = `<div style="max-width:640px;margin:30px auto;font-size:14px;line-height:1.6">
       <h2 style="margin:0">${esc(info.pena)}</h2><p style="margin:0 0 20px;color:#555">Justificante de pago de cuota de socio</p>
-      <p>Se hace constar que <b>${esc(info.nombre)}</b>, socio nº <b>${info.num}</b>, ha abonado la cuota de la temporada <b>${esc(c.temporada)}</b>
+      <p>Se hace constar que <b>${esc(info.nombre)}</b>, socio nº <b>${info.numPena || info.num}</b>, ha abonado la cuota de la temporada <b>${esc(c.temporada)}</b>
       por un importe de <b>${eur(c.importe)}</b> (${c.personas} persona/s).</p>
       <p style="margin-top:30px;color:#555">Emitido el ${new Date().toLocaleDateString('es-ES')} desde la página «Mi peña».</p></div>`;
     setTimeout(() => window.print(), 50);
@@ -603,7 +607,7 @@ fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()
     $('#t-pena').textContent = d.pena;
     const pila = d.nombre.split(' ')[0];
     $('#t-hola').textContent = `Hola, ${pila.charAt(0) + pila.slice(1).toLowerCase()} 👋`;
-    $('#t-resumen').textContent = d.activo ? `Socio nº ${d.num}${d.alta ? ' · desde ' + d.alta.slice(0, 4) : ''}` : `Socio nº ${d.num} · de baja`;
+    $('#t-resumen').textContent = d.activo ? `Socio nº ${d.numPena || d.num}${d.alta ? ' · desde ' + d.alta.slice(0, 4) : ''}` : `Socio nº ${d.numPena || d.num} · de baja`;
     const est = d.estado;
     $('#t-chips').innerHTML = `${d.personas ? `<span class="pill">👥 ${d.personas} persona${d.personas > 1 ? 's' : ''}</span>` : ''}${d.grupo ? `<span class="pill">🎟 Grupo ${d.grupo.num}</span>` : ''}${est ? `<span class="pill">${est === 'Cobrado' ? '✅ Cuota pagada' : est === 'Devuelto' ? '⚠️ Recibo devuelto' : est === 'Pendiente' ? '⏳ Cuota pendiente' : est}</span>` : ''}`;
     $('#t-pend').classList.toggle('oculto', !d.pendientes.length);
@@ -632,17 +636,20 @@ fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()
 
     // cuota
     const imp = (d.personas || 0) * d.precio;
-    const cls = est === 'Cobrado' ? 'ok' : est === 'Devuelto' ? 'mal' : est === 'Pendiente' ? 'pend' : 'gris';
+    const pagada = est === 'Cobrado' || est === 'Pagado en mano';
+    const cls = pagada ? 'ok' : est === 'Devuelto' ? 'mal' : est === 'Pendiente' ? 'pend' : 'gris';
     $('#c-cuota').className = 'card cuota ' + cls;
     $('#c-cuota').innerHTML = `<h3><span>Cuota ${esc(d.temporada)}</span></h3>
       <div class="importe" id="importe">${d.personas ? eur(imp) : '—'}</div>
-      <div class="estado">${est === 'Cobrado' ? '✅ Pagada' : est === 'Devuelto' ? '⚠️ Recibo devuelto' : est === 'Pendiente' ? '⏳ Pendiente de cobro' : est === 'No paga' ? 'No paga esta temporada' : 'Sin cuota'}</div>
-      <div class="det">${d.personas ? `${d.personas} persona(s) × ${eur(d.precio)}` : ''}${est === 'Pendiente' ? ` · se cobrará en tu cuenta acabada en ${esc(d.iban.slice(-4))}` : ''}</div>
+      <div class="estado">${est === 'Cobrado' ? '✅ Pagada' : est === 'Pagado en mano' ? '✅ Pagada en mano' : est === 'Devuelto' ? '⚠️ Recibo devuelto' : est === 'Pendiente' ? '⏳ Pendiente de cobro' : est === 'No paga' ? 'No paga esta temporada' : 'Sin cuota'}</div>
+      <div class="det">${d.personas ? `${d.personas} persona(s) × ${eur(d.precio)}` : ''}${est === 'Pendiente' ? (d.metalico ? ' · pagas en mano al tesorero' : ` · se cobrará en tu cuenta acabada en ${esc(d.iban.slice(-4))}`) : ''}${d.fechaPago ? ` · pagada el ${new Date(d.fechaPago).toLocaleDateString('es-ES')}` : ''}</div>
+      ${est === 'Pendiente' && d.metalico ? '<div class="aviso-b">💶 Puedes pagarla en mano al tesorero o en el bar de la peña.</div>' : ''}
       ${est === 'Devuelto' ? `<div class="aviso-b">Puedes pagar por Bizum al tesorero${d.ibanPena ? ` o por transferencia a <b>${esc(d.ibanPena)}</b>` : ''}, indicando tu nombre.</div>` : ''}
-      ${est === 'Cobrado' ? `<button class="boton-b" onclick="justificante('${esc(d.temporada)}')">⬇ Descargar justificante</button>` : ''}
-      ${d.cuotas.filter((c) => c.temporada !== d.temporada && c.estado === 'Cobrado').length ? `<div class="anteriores">Anteriores: ${d.cuotas.filter((c) => c.temporada !== d.temporada && c.estado === 'Cobrado').slice(0, 3).map((c) => `<button onclick="justificante('${esc(c.temporada)}')">${esc(c.temporada)}</button>`).join(' · ')}</div>` : ''}`;
+      ${pagada ? `<button class="boton-b" onclick="justificante('${esc(d.temporada)}')">⬇ Descargar justificante</button>` : ''}
+      ${d.cuotas.filter((c) => c.temporada !== d.temporada && ['Cobrado', 'Pagado en mano'].includes(c.estado)).length ? `<div class="anteriores">Anteriores: ${d.cuotas.filter((c) => c.temporada !== d.temporada && ['Cobrado', 'Pagado en mano'].includes(c.estado)).slice(0, 3).map((c) => `<button onclick="justificante('${esc(c.temporada)}')">${esc(c.temporada)}</button>`).join(' · ')}</div>` : ''}`;
 
     if (d.personas) contar($('#importe'), imp, eur);
+    document.body.classList.toggle('es-metalico', !!d.metalico);
 
     // pase
     if (d.grupo) {
