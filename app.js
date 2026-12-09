@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import {
   ESTADOS, esc, limpiarIban, ibanValido, ibanBonito, mascara, idAcreedor, eur, fecha, fechaHora, hoyIso, sello,
   xmlSepa, csv, urlWhatsapp, siguienteTemporada, nombrePila,
-} from './util.js?v=26';
+} from './util.js?v=27';
 
 const SUPABASE_URL = 'https://ejxdgyrffengmkmpuvjh.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVqeGRneXJmZmVuZ21rbXB1dmpoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyODA0NjEsImV4cCI6MjExMTg1NjQ2MX0.m6wO0dhs46PGZoP1Ho21FmxE-enRTH2XTrC2AMUcwIQ';
@@ -211,32 +211,30 @@ const ICONOS = {
   seguridad: '<path d="M12 3 4.5 6v5.5c0 4.5 3.2 8.3 7.5 9.5 4.3-1.2 7.5-5 7.5-9.5V6z"/><path d="m9 12 2.2 2.2L15.5 10"/>',
 };
 const svg = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONOS[n] || ''}</svg>`;
-function pintarMenu(v) {
-  if (S.bus) {
-    const it = (id, txt) => `<a href="#${id}" class="${v === id ? 'activo' : ''}">${svg(id)}<span>${txt}</span></a>`;
-    $('#menu').innerHTML = `${it('inicio', 'Inicio')}<div class="m-grupo">Valencia CF</div>${it('pases', 'Pases')}${it('partidos', 'Partidos')}`;
-    return;
-  }
+function seccionesMenu() {
   const devs = S.cuotas.filter((c) => c.estado === 'Devuelto' && c.personas > 0).length;
-  const item = (id, txt, chapa = 0) => `<a href="#${id}" class="${v === id ? 'activo' : ''}">${svg(id)}<span>${txt}</span>${chapa ? `<span class="chapa">${chapa}</span>` : ''}</a>`;
-  $('#menu').innerHTML = `
-    ${item('inicio', 'Inicio')}
-    ${S.admin ? `<div class="m-grupo">🔒 Solo tú</div>${item('panel', 'Panel', S.altas.length + S.gestiones.length + S.solicitudes.length)}${item('caja', 'Caja')}${item('cierre', 'Cierre de mes')}${item('extracto', 'Extracto del banco')}${item('mensajes', 'Mensajes')}${item('registro', 'Registro')}${item('seguridad', 'Seguridad')}` : ''}
-    <div class="m-grupo">Gestión</div>
-    ${item('censo', 'Lista de socios')}
-    ${item('socios', 'Domiciliados', S.admin ? S.altas.length + S.gestiones.length : 0)}
-    ${item('temporada', 'Temporada')}
-    ${item('devueltos', 'Devueltos', devs)}
-    ${S.admin ? item('remesa', 'Remesa') : ''}
-    ${item('abonos', 'Abonos')}
-    <div class="m-grupo">Valencia CF</div>
-    ${item('pases', 'Pases', pasesPendientes())}
-    ${item('partidos', 'Partidos')}
-    <div class="m-grupo">Informes</div>
-    ${item('economico', 'Económico')}
-    ${item('informes', 'Justificantes')}
-    ${item('historial', 'Historial')}
-    ${S.admin ? `<div class="m-grupo">Ajustes</div>${item('config', 'Configuración')}${item('usuarios', 'Usuarios', S.solicitudes.length)}` : ''}`;
+  if (S.bus) return [
+    { id: 'inicio', txt: 'Inicio', ico: 'inicio', vistas: [['inicio', 'Inicio']] },
+    { id: 'futbol', txt: 'Pases y partidos', ico: 'partidos', vistas: [['pases', 'Pases'], ['partidos', 'Partidos']] }];
+  return [
+    { id: 'inicio', txt: 'Inicio', ico: 'inicio', vistas: [['inicio', 'Inicio']] },
+    { id: 'socios', txt: 'Socios', ico: 'socios', chapa: S.admin ? S.altas.length + S.gestiones.length : 0, vistas: [['censo', 'Lista de socios'], ['socios', 'Domiciliados', S.admin ? S.altas.length + S.gestiones.length : 0]] },
+    { id: 'cuotas', txt: 'Cuotas', ico: 'temporada', chapa: devs, vistas: [['temporada', 'Temporada'], ['devueltos', 'Devueltos', devs], ...(S.admin ? [['remesa', 'Remesa al banco']] : [])] },
+    { id: 'futbol', txt: 'Pases y partidos', ico: 'partidos', chapa: pasesPendientes(), vistas: [['pases', 'Pases', pasesPendientes()], ['partidos', 'Partidos'], ['abonos', 'Abonos']] },
+    { id: 'informes', txt: 'Informes', ico: 'resumen', vistas: [['economico', 'Económico'], ['informes', 'Justificantes'], ['historial', 'Historial']] },
+    ...(S.admin ? [{ id: 'admin', txt: 'Administración', ico: 'seguridad', candado: true, chapa: S.solicitudes.length,
+      vistas: [['panel', 'Panel'], ['caja', 'Caja'], ['cierre', 'Cierre de mes'], ['extracto', 'Extracto'], ['mensajes', 'Mensajes'], ['registro', 'Registro'], ['seguridad', 'Seguridad'], ['config', 'Configuración'], ['usuarios', 'Usuarios', S.solicitudes.length]] }] : []),
+  ];
+}
+const seccionDe = (v) => seccionesMenu().find((x) => x.vistas.some((w) => w[0] === v)) || seccionesMenu()[0];
+function pintarMenu(v) {
+  const sec = seccionDe(v);
+  $('#menu').innerHTML = seccionesMenu().map((x) => `<a href="#${x.vistas[0][0]}" class="${x.id === sec.id ? 'activo' : ''} ${x.candado ? 'm-admin' : ''}">${svg(x.ico)}<span>${x.txt}</span>${x.candado ? '<span class="m-candado">🔒</span>' : ''}${x.chapa ? `<span class="chapa">${x.chapa}</span>` : ''}</a>`).join('');
+}
+function pestanas(v) {
+  const sec = seccionDe(v);
+  if (sec.vistas.length < 2) return '';
+  return `<nav class="pestanas ${sec.candado ? 'p-admin' : ''}">${sec.candado ? '<span class="p-tit">🔒 Solo tú</span>' : ''}${sec.vistas.map(([id, t, n]) => `<a href="#${id}" class="${id === v ? 'activa' : ''}">${t}${n ? ` <span class="chapa">${n}</span>` : ''}</a>`).join('')}</nav>`;
 }
 function ajustarAltoCabecera() {
   const h = $('#cabecera').offsetHeight;
@@ -266,7 +264,8 @@ function pintar() {
   const soloAdmin = ['remesa', 'config', 'usuarios', ...ADMIN_VISTAS];
   if (soloAdmin.includes(v) && !S.admin) { location.hash = 'inicio'; return; }
   if (S.bus && !['inicio', 'pases', 'partidos'].includes(v)) { location.hash = 'inicio'; return; }
-  app.innerHTML = f();
+  app.innerHTML = pestanas(VISTAS[v] ? v : 'inicio') + f();
+  document.querySelector('.pestanas a.activa')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   const clave = v + '|' + (S.partidoSel || '');
   if (clave !== S._ultimaVista) {
     S._ultimaVista = clave;
@@ -322,7 +321,7 @@ const DOMINIO_USUARIOS = '@pvmuro.local';
 const aCorreo = (u) => { const t = String(u || '').trim().toLowerCase(); return t.includes('@') ? t : t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9._-]/g, '') + DOMINIO_USUARIOS; };
 const verUsuario = (e) => String(e || '').endsWith(DOMINIO_USUARIOS) ? String(e).slice(0, -DOMINIO_USUARIOS.length) : e;
 // ---------- actualización automática: si hay versión nueva publicada, recarga sola
-const VERSION_APP = 26;
+const VERSION_APP = 27;
 (async () => {
   try {
     const v = Number((await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text())).trim());
@@ -581,60 +580,96 @@ function tarjetaClasificacion() {
     <table class="mini"><tbody>${c.slice(desde, desde + 5).map((f) => `<tr class="${esVcf(f.equipo) ? 'vcf' : ''}"><td class="num">${f.pos}</td><td>${esc(f.equipo?.nombre || '')}</td><td class="num">${f.pj} PJ</td><td class="num"><b>${f.pts}</b></td></tr>`).join('')}</tbody></table></div>`;
 }
 ACC.verClasif = () => { S.pestPartidos = 'clasificacion'; location.hash = 'partidos'; };
-VISTAS.inicio = () => {
-  if (S.bus) {
-    const hora = new Date().getHours();
-    return `<div class="barra"><h1>${hora < 14 ? 'Buenos días' : hora < 21 ? 'Buenas tardes' : 'Buenas noches'}, ${esc(nombrePila(S.yo.nombre || verUsuario(S.yo.email)))}</h1></div>
-    <div class="rejilla"><div class="c-7">${tarjetaPartido()}${tarjetaNoticias()}</div>
-      <div class="c-5">${tarjetaProximos()}${tarjetaClasificacion()}<div class="tarjeta"><h2>Accesos</h2><div class="accesos" style="grid-template-columns:1fr 1fr">
-        <button class="acceso-btn" data-ir="pases">${svg('pases')}<b>Pases</b><small>quién va a cada partido</small></button>
-        <button class="acceso-btn" data-ir="partidos">${svg('partidos')}<b>Partidos</b><small>calendario y avisos</small></button>
-      </div></div></div></div>`;
-  }
-  const t = activa(), st = stats(t.nombre);
-  const malos = S.socios.filter((s) => s.activo && !s.iban_ok);
-  const devTodos = S.cuotas.filter((c) => c.estado === 'Devuelto' && c.personas > 0);
-  const activos = S.socios.filter((s) => s.activo).length;
-  const pct = (x) => (st.total ? (x / st.total) * 100 : 0);
-  const alertas = [];
-  if (malos.length) alertas.push(`<div class="alerta roja">⚠ IBAN erróneo: ${malos.map((s) => esc(s.nombre)).join(', ')}. No entrará en la remesa hasta corregirlo.</div>`);
-  if (devTodos.length) alertas.push(`<div class="alerta">↺ Hay ${devTodos.length} recibo(s) devuelto(s) sin resolver. <button class="enlace" data-ir="devueltos">Ver</button></div>`);
-  if (t.cerrada) alertas.push(`<div class="alerta">La temporada ${esc(t.nombre)} está cerrada. Crea la siguiente desde «Nueva temporada».</div>`);
-  if (S.admin && S.gestiones.length) alertas.push(`<div class="alerta">🔁 ${S.gestiones.length} petición(es) de socios por revisar (${[...new Set(S.gestiones.map((g) => TIPO_GESTION[g.tipo]))].join(', ')}). <button class="enlace" data-acc="verGestiones">Revisar</button></div>`);
-  if (S.admin && S.altas.length) alertas.push(`<div class="alerta">📝 ${S.altas.length} solicitud(es) de alta de socio por revisar. <button class="enlace" data-acc="verAltas">Revisar</button></div>`);
-  if (S.admin && S.solicitudes.length) alertas.push(`<div class="alerta">${S.solicitudes.length} solicitud(es) de acceso pendiente(s). <button class="enlace" data-ir="usuarios">Ver</button></div>`);
-  if (S.admin && (!S.config.nombre_pena || !S.config.iban_pena || !S.config.acreedor_id))
-    alertas.push(`<div class="alerta">Faltan datos de la peña para generar el fichero SEPA. <button class="enlace" data-ir="config">Completar</button></div>`);
-  const acc = (ico, txt, sub, ir, accion = null) =>
-    `<button class="acceso-btn${accion ? ' accion' : ''}" ${accion ? `data-acc="${accion}"` : `data-ir="${ir}"`}>${svg(ico)}<b>${txt}</b><small>${sub}</small></button>`;
+function proxPartidoVcf() {
+  const ps = [...(S.futbol?.partidos || [])].sort((a, b) => new Date(a.fecha) - new Date(b.fecha));
+  return ps.find((m) => ['SCHEDULED', 'TIMED', 'IN_PLAY', 'PAUSED'].includes(m.estado)) || null;
+}
+function heroInicio() {
   const hora = new Date().getHours();
-  const saludo = hora < 14 ? 'Buenos días' : hora < 21 ? 'Buenas tardes' : 'Buenas noches';
-  return `<div class="barra"><h1>${saludo}, ${esc(nombrePila(S.yo.nombre || S.yo.email))}</h1><span class="nota">Temporada ${esc(t.nombre)}</span></div>
-  ${alertas.join('')}
-  <div class="rejilla" style="margin-top:6px">
+  const saludo = hora < 6 ? 'Buenas noches' : hora < 14 ? 'Buenos días' : hora < 21 ? 'Buenas tardes' : 'Buenas noches';
+  const hoy = new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+  const prox = proxPartidoVcf(), casa = prox && esVcf(prox.local);
+  const fila = (S.futbol?.clasificacion || []).find((f) => esVcf(f.equipo));
+  return `<section class="hero-ini">
+    <div class="hi-izq">
+      <div class="hi-fecha">${esc(hoy[0].toUpperCase() + hoy.slice(1))}${S.bus ? '' : ` · Temporada ${esc(activa()?.nombre || '')}`}</div>
+      <h1>${saludo}, ${esc(nombrePila(S.yo.nombre || verUsuario(S.yo.email)))} 👋</h1>
+      <div class="hi-chips">
+        ${!S.bus ? `<span>👥 <b>${S.censo.filter((c) => !c.baja).length || S.socios.filter((x) => x.activo).length}</b> socios</span>` : ''}
+        ${fila ? `<span>🏆 <b>${fila.pos}º</b> en Liga · ${fila.pts} pts</span>` : ''}
+        <span>🦇 Amunt Valencia</span></div>
+    </div>
+    ${prox ? `<div class="hi-partido">
+      <div class="hp-tit">${casa ? '🏟️ Próximo en Mestalla' : '✈️ Próximo partido (fuera)'}</div>
+      <div class="hp-eqs"><div>${imgEq(prox.local)}<span>${esc(prox.local?.nombre || '')}</span></div><b>vs</b><div>${imgEq(prox.visitante)}<span>${esc(prox.visitante?.nombre || '')}</span></div></div>
+      <div class="hp-cuando">${esc(fechaPartido(prox.fecha))}</div><div class="hp-cuenta">${cuentaAtras(prox.fecha)}</div>
+      ${casa && (S.admin || S.bus) ? `<button class="btn mini" data-acc="avisoBus" data-l="${esc(prox.local?.nombre || '')}" data-v="${esc(prox.visitante?.nombre || '')}" data-f="${esc(prox.fecha)}">🚌 Aviso del autobús</button>` : ''}
+    </div>` : ''}
+  </section>`;
+}
+function pendientesInicio() {
+  const t = activa();
+  const it = [];
+  const add = (ico, txt, boton, attrs, tono = '') => it.push(`<div class="pd-item ${tono}"><span class="pd-ico">${ico}</span><span class="pd-txt">${txt}</span><button class="btn mini ${tono === 'rojo' ? '' : 'gris'}" ${attrs}>${boton}</button></div>`);
+  if (S.admin && S.altas.length) add('📝', `<b>${S.altas.length}</b> ${S.altas.length === 1 ? 'persona quiere' : 'personas quieren'} hacerse socio`, 'Revisar', 'data-acc="verAltas"', 'naranja');
+  if (S.admin && S.gestiones.length) add('⚙️', `<b>${S.gestiones.length}</b> ${S.gestiones.length === 1 ? 'petición' : 'peticiones'} de socios (cuenta, personas o baja)`, 'Revisar', 'data-acc="verGestiones"', 'naranja');
+  if (S.admin && S.solicitudes.length) add('🔑', `<b>${S.solicitudes.length}</b> ${S.solicitudes.length === 1 ? 'persona pide' : 'personas piden'} acceso a la web`, 'Ver', 'data-ir="usuarios"');
+  const devs = S.cuotas.filter((c) => c.estado === 'Devuelto' && c.personas > 0).length;
+  if (devs) add('↺', `<b>${devs}</b> ${devs === 1 ? 'recibo devuelto' : 'recibos devueltos'} sin resolver`, 'Ver', 'data-ir="devueltos"', 'rojo');
+  const malos = S.socios.filter((x) => x.activo && !x.iban_ok).length;
+  if (malos) add('⚠️', `<b>${malos}</b> ${malos === 1 ? 'socio tiene' : 'socios tienen'} el IBAN mal`, 'Ver', 'data-ir="panel"', 'rojo');
+  const pp = pasesPendientes();
+  if (pp) add('🎟️', `<b>${pp}</b> ${pp === 1 ? 'partido' : 'partidos'} sin grupo de pases asignado`, 'Asignar', 'data-ir="pases"');
+  if (t?.cerrada) add('📅', `La temporada ${esc(t.nombre)} está cerrada: crea la siguiente`, 'Ir', 'data-ir="temporada"');
+  if (S.admin && (!S.config.nombre_pena || !S.config.iban_pena || !S.config.acreedor_id)) add('🏦', 'Faltan datos de la peña para el fichero del banco', 'Completar', 'data-ir="config"');
+  if (S.admin) {
+    const ult = (() => { try { return localStorage.getItem('ultima_copia') || ''; } catch { return ''; } })();
+    if (!ult || Date.now() - new Date(ult) > 30 * 86400000) add('💾', ult ? 'Hace más de un mes que no haces copia de seguridad' : 'Aún no has hecho ninguna copia de seguridad', 'Hacer copia', 'data-ir="seguridad"');
+  }
+  return `<div class="tarjeta pd"><h2>${it.length ? '📋 Tienes pendiente' : '✅ Todo al día'}</h2>${it.join('') || '<p class="nota">No hay nada pendiente. ¡Buen trabajo!</p>'}</div>`;
+}
+function accionesInicio() {
+  const prox = proxPartidoVcf(), casa = prox && esVcf(prox.local);
+  const a = (ico, color, txt, sub, attrs) => `<button class="ac-tile c-${color}" ${attrs}><span class="ac-ico">${ico}</span><b>${txt}</b><small>${sub}</small></button>`;
+  const l = [];
+  if (S.bus) {
+    l.push(a('🎟️', 'naranja', 'Pases', 'quién va a cada partido', 'data-ir="pases"'));
+    l.push(a('📅', 'azul', 'Partidos', 'calendario', 'data-ir="partidos"'));
+    if (casa) l.push(a('🚌', 'verde', 'Aviso del autobús', 'para el próximo partido', `data-acc="avisoBus" data-l="${esc(prox.local?.nombre || '')}" data-v="${esc(prox.visitante?.nombre || '')}" data-f="${esc(prox.fecha)}"`));
+    return l.join('');
+  }
+  l.push(a('🔎', 'negro', 'Buscar socio', 'por nombre o número', 'data-acc="enfocarBusca"'));
+  if (S.admin) {
+    l.push(a('➕', 'verde', 'Alta de socio', 'meter uno nuevo', 'data-acc="altaSocio"'));
+    l.push(a('📝', 'azul', 'Formulario de alta', 'mandarlo por WhatsApp', 'data-acc="formularioAlta"'));
+    if (casa) l.push(a('🚌', 'naranja', 'Aviso del autobús', `${esc(prox.visitante?.nombre || '')}`, `data-acc="avisoBus" data-l="${esc(prox.local?.nombre || '')}" data-v="${esc(prox.visitante?.nombre || '')}" data-f="${esc(prox.fecha)}"`));
+    l.push(a('🎟️', 'naranja', 'Pases', 'grupos de cada partido', 'data-ir="pases"'));
+    l.push(a('💬', 'verde', 'Mensajes', 'WhatsApp y avisos', 'data-ir="mensajes"'));
+    l.push(a('🏦', 'azul', 'Remesa', 'fichero para el banco', 'data-ir="remesa"'));
+    l.push(a('📲', 'morado', 'Mi peña', 'mandar a los socios', 'data-acc="enviarMiPena"'));
+    l.push(a('👋', 'rojo', 'Baja de socio', 'dar de baja', 'data-acc="elegirBaja"'));
+  } else {
+    l.push(a('📋', 'azul', 'Lista de socios', 'todos los socios', 'data-ir="censo"'));
+    l.push(a('📅', 'verde', 'Temporada', 'estado de las cuotas', 'data-ir="temporada"'));
+    l.push(a('🎟️', 'naranja', 'Pases', 'grupos de cada partido', 'data-ir="pases"'));
+    l.push(a('🧾', 'morado', 'Justificantes', 'imprimir o PDF', 'data-ir="informes"'));
+  }
+  return l.join('');
+}
+ACC.enfocarBusca = () => { const i = $('#busca-global'); i.focus(); i.scrollIntoView({ block: 'center' }); };
+VISTAS.inicio = () => `${heroInicio()}
+  <div class="rejilla ini-rej">
     <div class="c-7">
-      <div class="tarjeta"><h2>Accesos rápidos</h2><div class="accesos">
-        ${acc('socios', 'Socios', `${activos} activos`, 'socios')}
-        ${S.admin ? acc('alta', 'Alta de socio', 'nuevo socio', '', 'altaSocio') : ''}
-        ${S.admin ? acc('baja', 'Baja de socio', 'dar de baja', '', 'elegirBaja') : ''}
-        ${S.admin ? acc('socios', 'Mi peña', 'enviar a los socios', '', 'enviarMiPena') : ''}
-        ${S.admin ? acc('alta', 'Formulario de alta', S.altas.length ? S.altas.length + ' por revisar' : 'enviar por WhatsApp', '', 'formularioAlta') : ''}
-        ${acc('temporada', 'Temporada', `${st.nPendientes} pendientes`, 'temporada')}
-        ${S.admin ? acc('remesa', 'Remesa', 'fichero para el banco', 'remesa') : ''}
-        ${acc('abonos', 'Abonos', `${S.abonos.length} abonos`, 'abonos')}
-        ${acc('resumen', 'Económico', 'cuotas y resúmenes', 'economico')}
-        ${acc('pases', 'Pases', 'grupos y ventas', 'pases')}
-        ${acc('informes', 'Justificantes', 'imprimir o PDF', 'informes')}
-      </div></div>
+      <h2 class="ini-tit">¿Qué quieres hacer?</h2>
+      <div class="ac-grid">${accionesInicio()}</div>
+      ${S.bus ? '' : pendientesInicio()}
       ${tarjetaNoticias()}
     </div>
     <div class="c-5">
-      ${tarjetaPartido()}
       ${tarjetaProximos()}
       ${tarjetaClasificacion()}
     </div>
   </div>`;
-};
 
 // ======================================================================= PASES (por grupos)
 const NUM_PASES = 13;
@@ -1069,9 +1104,7 @@ VISTAS.socios = () => {
       ${S.gestiones.length ? `<button class="btn mini" data-acc="verGestiones">Revisar ${S.gestiones.length} petición(es)</button>` : ''}<button class="btn mini gris" data-acc="formularioAlta">Enviar formulario por WhatsApp</button><button class="btn mini" data-acc="enviarMiPena">📲 Enviar «Mi peña» al grupo</button></div>` : ''}
   <div class="barra">${volver}<h1>Socios domiciliados</h1>
     <input type="search" class="buscador" placeholder="Buscar por nombre o nº" value="${esc(S.busca)}" data-tecleo="buscar">
-    <select class="celda" data-cambio="filtroSocios">
-      ${['activos', 'bajas', 'todos'].map((f) => `<option value="${f}" ${S.filtroSocios === f ? 'selected' : ''}>${f[0].toUpperCase() + f.slice(1)}</option>`).join('')}
-    </select>
+    <div class="segm">${['activos', 'bajas', 'todos'].map((f) => `<button class="${S.filtroSocios === f ? 'activo' : ''}" data-acc="filtroSociosB" data-f="${f}">${f[0].toUpperCase() + f.slice(1)}</button>`).join('')}</div>
     ${S.admin ? '<button class="btn" data-acc="altaSocio">+ Alta de socio</button>' : ''}</div>
     <p class="nota">${S.admin ? 'Pulsa en un socio para ver su ficha, cambiar datos o darle de baja.' : 'Pulsa en un socio para ver su ficha. Los IBAN aparecen ocultos.'} Pulsa en una columna para ordenar.</p>
     <div class="tabla-env"><table><thead><tr><th class="num" data-orden>Nº</th><th data-orden>Nombre</th><th>IBAN</th><th data-orden>Banco</th><th class="cen" data-orden>IBAN</th><th data-orden>Mandato</th><th>Firma</th><th data-orden>Estado</th>${S.admin ? '<th>Teléfono</th>' : ''}</tr></thead>
@@ -1085,6 +1118,7 @@ TECLEO.buscar = (el) => {
   n.focus(); n.setSelectionRange(pos, pos);
 };
 CAMBIO.filtroSocios = (el) => { S.filtroSocios = el.value; pintar(); };
+ACC.filtroSociosB = (b) => { S.filtroSocios = b.dataset.f; pintar(); };
 TECLEO.ibanForm = (el) => {
   const s = limpiarIban(el.value), out = $('#iban-check');
   if (!out) return;
@@ -2273,7 +2307,6 @@ VISTAS.censo = () => {
   const filtros = [['todos', 'Todos'], ['banco', '🏦 Banco'], ['metalico', '💶 Metálico'], ['ninos', 'Niños'], ['sintel', 'Sin teléfono'], ['bajas', 'Bajas']];
   return `<div class="barra">${volver}<h1>Lista de socios</h1>
     <input type="search" class="buscador" id="busca-censo" placeholder="Buscar nombre, nº, DNI, teléfono, calle…" value="${esc(S.buscaCenso)}" data-tecleo="buscaCenso">
-    <select class="celda" data-cambio="pobCenso"><option value="">Todas las poblaciones</option>${pobs.map((p) => `<option ${S.pobCenso === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>
     ${S.admin ? '<button class="btn" data-acc="nuevoCenso">+ Añadir socio</button>' : ''}
     <button class="btn gris" data-acc="imprimirCenso">🖨 Imprimir</button></div>
   <div class="kpis">
@@ -2285,11 +2318,13 @@ VISTAS.censo = () => {
   ${fuera.length ? `<details class="alerta fuera-lista"><summary>⚠️ <b>${fuera.length} domiciliado(s) pagan por banco pero no están en la lista</b> (pulsa para verlos)</summary><div style="margin-top:6px">${fuera.map((s) => esc(s.nombre)).join(' · ')}</div>${S.admin ? '<div class="nota" style="margin-top:6px">Si siguen siendo socios, añádelos con «+ Añadir socio» y elige su nombre en «Domiciliado».</div>' : ''}</details>` : ''}
   ${huecos.length ? `<p class="nota">Números sin nadie en la lista: ${huecos.join(', ')}.</p>` : ''}
   <div class="chips">${filtros.map(([k, t]) => `<button class="chip ${S.filtroCenso === k ? 'activo' : ''}" data-acc="filtroCenso" data-f="${k}">${t}</button>`).join('')}</div>
+  <div class="chips desliza"><span class="nota">📍</span><button class="chip ${!S.pobCenso ? 'activo' : ''}" data-acc="pobCensoB" data-p="">Todos los pueblos</button>${pobs.map((p) => `<button class="chip ${S.pobCenso === p ? 'activo' : ''}" data-acc="pobCensoB" data-p="${esc(p)}">${esc(p[0] + p.slice(1).toLowerCase())}</button>`).join('')}</div>
   <p class="nota">«Banco» = paga por remesa (está en Socios domiciliados). El resto paga en metálico. Pulsa en un socio para ver su ficha.</p>
   <div id="censo-tabla">${tablaCenso()}</div>`;
 };
 TECLEO.buscaCenso = (el) => { S.buscaCenso = el.value; $('#censo-tabla').innerHTML = tablaCenso(); };
 CAMBIO.pobCenso = (el) => { S.pobCenso = el.value; pintar(); };
+ACC.pobCensoB = (b) => { S.pobCenso = b.dataset.p; pintar(); };
 ACC.filtroCenso = (el) => { S.filtroCenso = el.dataset.f; pintar(); };
 function formCenso(c = {}) {
   const opts = S.socios.slice().sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
@@ -2542,8 +2577,6 @@ VISTAS.caja = () => {
   const porCat = {};
   for (const m of lst) porCat[m.categoria || 'Otros'] = (porCat[m.categoria || 'Otros'] || 0) + Number(m.importe);
   return `<div class="barra">${volver}<h1>Caja de la peña</h1><span class="etq e-Cobrado">🔒 Solo tú</span>
-    <select class="celda" data-cambio="mesCaja"><option value="">Todos los meses</option>${meses.map((m) => `<option value="${m}" ${S.mesCaja === m ? 'selected' : ''}>${nombreMes(m)}</option>`).join('')}</select>
-    <select class="celda" data-cambio="catCaja"><option value="">Todas las categorías</option>${CATS_CAJA.map((c) => `<option ${S.catCaja === c ? 'selected' : ''}>${c}</option>`).join('')}</select>
     <button class="btn" data-acc="movCaja" data-t="in">+ Ingreso</button><button class="btn negro" data-acc="movCaja" data-t="out">− Gasto</button>
     <button class="btn gris" data-acc="excelCaja">⬇ Excel</button></div>
   <div class="kpis"><div class="kpi"><div class="et">💰 Saldo actual</div><div class="val">${eur(saldo)}</div><div class="sub">todo lo apuntado</div></div>
@@ -2551,13 +2584,24 @@ VISTAS.caja = () => {
     <div class="kpi"><div class="et">Gastos ${S.mesCaja ? 'del mes' : ''}</div><div class="val mal">${eur(-gas)}</div></div>
     <div class="kpi"><div class="et">Resultado</div><div class="val">${eur(ing + gas)}</div></div></div>
   ${!S.caja.length ? '<div class="alerta">👋 Empieza apuntando el <b>saldo inicial</b> (lo que hay ahora en caja) con «+ Ingreso» y la categoría «Saldo inicial». Después ve apuntando cada ingreso y gasto.</div>' : ''}
-  ${Object.keys(porCat).length ? `<div class="chips">${Object.entries(porCat).sort((a, b) => a[1] - b[1]).map(([k, v]) => `<span class="chip">${esc(k)}: <b>${signo(v)}</b></span>`).join('')}</div>` : ''}
+  <div class="filtros-l">${navMes(S.mesCaja, 'mesCajaB', true)}
+    ${S.caja.length ? `<div class="chips desliza"><button class="chip ${!S.catCaja ? 'activo' : ''}" data-acc="catCajaB" data-c="">Todo</button>${[...new Set(S.caja.map((m) => m.categoria || 'Otros'))].map((k) => `<button class="chip ${S.catCaja === k ? 'activo' : ''}" data-acc="catCajaB" data-c="${esc(k)}">${esc(k)}${porCat[k] != null ? ` <b>${signo(porCat[k])}</b>` : ''}</button>`).join('')}</div>` : ''}</div>
   <div class="tabla-env"><table><thead><tr><th>Fecha</th><th>Concepto</th><th>Categoría</th><th class="num">Importe</th></tr></thead><tbody>
   ${lst.map((m) => `<tr class="clic" data-acc="movCaja" data-id="${m.id}"><td>${fecha(m.fecha)}</td><td><b>${esc(m.concepto)}</b>${m.nota ? `<div class="nota peq">${esc(m.nota)}</div>` : ''}</td><td>${esc(m.categoria || '')}</td><td class="num">${signo(Number(m.importe))}</td></tr>`).join('') || '<tr><td colspan="4">No hay movimientos.</td></tr>'}
   </tbody></table></div>`;
 };
 CAMBIO.mesCaja = (el) => { S.mesCaja = el.value; pintar(); };
 CAMBIO.catCaja = (el) => { S.catCaja = el.value; pintar(); };
+ACC.catCajaB = (b) => { S.catCaja = b.dataset.c; pintar(); };
+const mesMas = (m, n) => { const [a, b] = m.split('-').map(Number); const d = new Date(a, b - 1 + n, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+function navMes(m, acc, conTodo = false) {
+  const actual = m || mesActual();
+  return `<div class="navmes">${conTodo ? `<button class="nm-todo ${!m ? 'activo' : ''}" data-acc="${acc}" data-m="">Todo</button>` : ''}
+    <button data-acc="${acc}" data-m="${mesMas(actual, -1)}" aria-label="Mes anterior">‹</button><b class="${m || !conTodo ? '' : 'apagado'}">${nombreMes(actual)}</b>
+    <button data-acc="${acc}" data-m="${mesMas(actual, 1)}" ${actual >= mesActual() ? 'disabled' : ''} aria-label="Mes siguiente">›</button></div>`;
+}
+ACC.mesCajaB = (b) => { S.mesCaja = b.dataset.m; pintar(); };
+ACC.mesCierreB = (b) => { S.mesCierre = b.dataset.m; pintar(); };
 ACC.movCaja = (b) => {
   const m = b.dataset.id ? S.caja.find((x) => String(x.id) === b.dataset.id) : null;
   const gasto = m ? m.importe < 0 : b.dataset.t === 'out';
@@ -2601,7 +2645,7 @@ VISTAS.cierre = () => {
   const meses = [...new Set([mesActual(), ...S.caja.map((x) => mesDe(x.fecha)), ...S.remesas.map((x) => mesDe(x.fecha)), ...S.movs.map((x) => mesDe(x.fecha))])].sort().reverse();
   const d = datosCierre(m);
   return `<div class="barra">${volver}<h1>Cierre de mes</h1><span class="etq e-Cobrado">🔒 Solo tú</span>
-    <select class="celda" data-cambio="mesCierre">${meses.map((x) => `<option value="${x}" ${x === m ? 'selected' : ''}>${nombreMes(x)}</option>`).join('')}</select>
+    ${navMes(m, 'mesCierreB')}
     <button class="btn" data-acc="imprimirCierre">🖨 Imprimir / PDF</button></div>
   ${htmlCierre(d)}
   <p class="nota">Los cobros y devoluciones de cuotas se apuntan solos desde el 9 de diciembre de 2026; lo anterior no sale aquí.</p>`;
@@ -2801,8 +2845,8 @@ VISTAS.mensajes = () => {
   <div class="tarjeta"><h2 style="margin-top:0">💬 WhatsApp a un grupo de socios</h2>
     <p class="nota">Eliges a quién, escribes el mensaje una vez y te sale un botón por persona: pulsas, se abre su chat con el mensaje ya escrito y le das a enviar. <b>{nombre}</b>, <b>{importe}</b> y <b>{temporada}</b> se cambian solos.</p>
     <div class="chips">${dests.map(([k, t]) => `<button class="chip ${S.msg.dest === k ? 'activo' : ''}" data-acc="msgDest" data-d="${k}">${t}</button>`).join('')}</div>
-    ${S.msg.dest === 'poblacion' ? `<select class="celda" data-cambio="msgPob"><option value="">Elige pueblo…</option>${pobs.map((p) => `<option ${S.msg.pob === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>` : ''}
-    ${S.msg.dest === 'grupo' ? `<select class="celda" data-cambio="msgGrupo"><option value="">Elige grupo…</option>${S.grupos.map((g) => `<option value="${g.num}" ${String(S.msg.grupo) === String(g.num) ? 'selected' : ''}>Grupo ${g.num}</option>`).join('')}</select>` : ''}
+    ${S.msg.dest === 'poblacion' ? `<div class="chips desliza">${pobs.map((p) => `<button class="chip ${S.msg.pob === p ? 'activo' : ''}" data-acc="msgPobB" data-p="${esc(p)}">${esc(p[0] + p.slice(1).toLowerCase())}</button>`).join('')}</div>` : ''}
+    ${S.msg.dest === 'grupo' ? `<div class="chips desliza">${S.grupos.map((g) => `<button class="chip ${String(S.msg.grupo) === String(g.num) ? 'activo' : ''}" data-acc="msgGrupoB" data-g="${g.num}">Grupo ${g.num}</button>`).join('')}</div>` : ''}
     <div class="form"><div class="campo ancho"><label>Mensaje <span class="nota">· plantillas: <a href="#" data-acc="msgPlantilla" data-p="deben">cuota</a> · <a href="#" data-acc="msgPlantilla" data-p="bus">autobús</a> · <a href="#" data-acc="msgPlantilla" data-p="general">en blanco</a></span></label>
       <textarea id="msg-txt" rows="7" data-tecleo="msgTxt">${esc(S.msg.texto)}</textarea></div></div>
     <p><b>${con.length}</b> con móvil · ${Object.keys(env).filter((k) => con.some((x) => x.tel === k)).length} enviados${sin.length ? ` · <span class="mal">${sin.length} sin móvil</span>` : ''}</p>
@@ -2813,6 +2857,8 @@ VISTAS.mensajes = () => {
 };
 ACC.msgDest = (b) => { S.msg.dest = b.dataset.d; S.msg.enviados = {}; if (Object.values(PLANTILLAS).includes(S.msg.texto)) S.msg.texto = PLANTILLAS[['deben', 'devueltos'].includes(b.dataset.d) ? 'deben' : 'general']; pintar(); };
 CAMBIO.msgPob = (el) => { S.msg.pob = el.value; pintar(); };
+ACC.msgPobB = (b) => { S.msg.pob = b.dataset.p; S.msg.enviados = {}; pintar(); };
+ACC.msgGrupoB = (b) => { S.msg.grupo = b.dataset.g; S.msg.enviados = {}; pintar(); };
 CAMBIO.msgGrupo = (el) => { S.msg.grupo = el.value; pintar(); };
 TECLEO.msgTxt = (el) => { S.msg.texto = el.value; };
 ACC.msgPlantilla = (b, e) => { e?.preventDefault?.(); S.msg.texto = PLANTILLAS[b.dataset.p]; pintar(); };
