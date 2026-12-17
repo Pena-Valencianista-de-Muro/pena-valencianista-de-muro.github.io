@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import {
   ESTADOS, esc, limpiarIban, ibanValido, ibanBonito, mascara, idAcreedor, eur, fecha, fechaHora, hoyIso, sello,
   xmlSepa, csv, urlWhatsapp, siguienteTemporada, nombrePila,
-} from './util.js?v=34';
+} from './util.js?v=36';
 
 const SUPABASE_URL = 'https://ejxdgyrffengmkmpuvjh.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVqeGRneXJmZmVuZ21rbXB1dmpoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyODA0NjEsImV4cCI6MjExMTg1NjQ2MX0.m6wO0dhs46PGZoP1Ho21FmxE-enRTH2XTrC2AMUcwIQ';
@@ -322,7 +322,7 @@ const DOMINIO_USUARIOS = '@pvmuro.local';
 const aCorreo = (u) => { const t = String(u || '').trim().toLowerCase(); return t.includes('@') ? t : t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9._-]/g, '') + DOMINIO_USUARIOS; };
 const verUsuario = (e) => String(e || '').endsWith(DOMINIO_USUARIOS) ? String(e).slice(0, -DOMINIO_USUARIOS.length) : e;
 // ---------- actualización automática: si hay versión nueva publicada, recarga sola
-const VERSION_APP = 34;
+const VERSION_APP = 36;
 (async () => {
   try {
     const v = Number((await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text())).trim());
@@ -1952,10 +1952,110 @@ VISTAS.abonos = () => {
       <td class="peq">${esc(a.nota || '')}</td></tr>`;
   }).join('');
   return `<div class="barra">${volver}<h1>Abonos del Valencia CF</h1>${S.admin ? '<button class="btn" data-acc="nuevoAbono">+ Añadir abono</button>' : ''}</div>
+    ${mapaNouMestalla()}
     <p class="nota">${S.admin ? 'Pulsa en un abono para editarlo. Los PIN solo los ve el administrador.' : 'Abonos que gestiona la peña.'}</p>
     <div class="tabla-env"><table><thead><tr><th>Titular</th><th>Nº abonado</th><th>Sector</th><th>Envío</th><th>Socio de la peña</th><th class="cen">Reparto</th>${S.admin ? '<th>PIN</th>' : ''}<th>Nota</th></tr></thead>
     <tbody>${filas}</tbody></table></div>`;
 };
+// ---------- Mapa del Nou Mestalla (calcado del plano oficial «Sectores y precios abonos 2027-28»)
+// Oeste arriba, Este abajo, Norte a la derecha, Sur a la izquierda. Numeración en sentido horario.
+const NM_C = [604, 378];
+// posiciones de los sectores de Grada Baja y Media medidas sobre el plano oficial (x, y)
+const NM_BAJA = {100:[500,280],101:[527,268],102:[552,268],103:[571,268],107:[636,268],108:[657,268],109:[681,270],110:[706,280],111:[722,296],112:[735,304],113:[745,322],114:[750,342],115:[752,365],116:[752,388],117:[750,410],118:[744,432],119:[738,452],120:[723,469],121:[707,478],122:[681,485],123:[657,485],124:[633,485],128:[572,486],129:[549,485],130:[525,485],131:[502,480],132:[483,468],133:[471,452],134:[464,432],135:[460,410],136:[457,388],137:[457,366],138:[459,342],139:[464,322],140:[472,302],141:[484,287]};
+const NM_MEDIA = {200:[472,236],201:[494,226],202:[517,224],213:[690,224],214:[712,228],215:[733,236],216:[748,240],217:[766,255],218:[783,273],219:[795,295],220:[805,317],221:[812,340],222:[816,365],223:[818,389],224:[815,413],225:[808,437],226:[797,460],227:[785,481],228:[768,500],229:[748,514],230:[736,521],231:[713,529],232:[692,531],242:[514,532],243:[494,528],244:[473,521],245:[459,514],246:[443,500],247:[425,481],248:[412,460],249:[403,437],250:[397,413],251:[393,389],252:[393,365],253:[397,340],254:[404,317],255:[414,295],256:[426,273],257:[443,255],258:[460,240]};
+const NM_ANILLOS = [
+  { id: 'baja', nom: 'Grada Baja', i: [116, 80], o: [150, 110], col: '#f5c518', med: [148, 108], pos: NM_BAJA },
+  { id: 'media', nom: 'Grada Media', i: [156, 116], o: [188, 146], col: '#29a3d8', med: [212, 153], pos: NM_MEDIA },
+  { id: 'alta', nom: 'Grada Alta', i: [200, 158], o: [234, 190], col: '#e8462b', desde: 300, n: 53 },
+  { id: 'sup', nom: 'Grada Superior', i: [238, 194], o: [270, 224], col: '#f2846a', desde: 400, n: 53 },
+];
+const NM_PROPIOS = [317, 330];
+const nmR = (a, b, t) => Math.pow(Math.pow(Math.abs(Math.cos(t) / a), 4) + Math.pow(Math.abs(Math.sin(t) / b), 4), -0.25);
+const nmPt = (ab, t) => { const r = nmR(ab[0], ab[1], t); return [(r * Math.cos(t)).toFixed(1), (r * Math.sin(t)).toFixed(1)]; };
+function nmSector(an, t0, t1) {
+  const pts = []; const n = 8;
+  for (let k = 0; k <= n; k++) pts.push(nmPt(an.o, t0 + (t1 - t0) * k / n));
+  for (let k = n; k >= 0; k--) pts.push(nmPt(an.i, t0 + (t1 - t0) * k / n));
+  return 'M' + pts.map((p) => p.join(',')).join('L') + 'Z';
+}
+// ángulo (0 = Norte/derecha, 90° = Este/abajo) de cada sector y su anchura
+let NM_SECTORES = null;
+function nmSectores() {
+  if (NM_SECTORES) return NM_SECTORES;
+  const out = [];
+  for (const an of NM_ANILLOS) {
+    let lista;
+    if (an.pos) lista = Object.entries(an.pos).map(([n, [x, y]]) => ({ n: +n, t: Math.atan2((y - NM_C[1]) / an.med[1], (x - NM_C[0]) / an.med[0]) }));
+    else lista = Array.from({ length: an.n }, (_, k) => ({ n: an.desde + k, t: (an.desde + k - (an.desde + 17)) * 2 * Math.PI / an.n }));
+    lista.forEach((o) => { o.t = (o.t + 4 * Math.PI) % (2 * Math.PI); });
+    lista.sort((a, b) => a.t - b.t);
+    const L = lista.length;
+    const dif = (a, b) => (b - a + 2 * Math.PI) % (2 * Math.PI);
+    const pasos = lista.map((o, k) => dif(o.t, lista[(k + 1) % L].t)).sort((a, b) => a - b);
+    const tip = pasos[Math.floor(L / 2)];
+    lista.forEach((o, k) => {
+      const prev = lista[(k - 1 + L) % L], next = lista[(k + 1) % L];
+      const dP = dif(prev.t, o.t), dN = dif(o.t, next.t);
+      const contig = (m, d) => Math.abs(m - o.n) === 1 || d < tip * 1.5;
+      const t0 = o.t - (contig(prev.n, dP) && dP < tip * 1.8 ? dP / 2 : tip / 2);
+      const t1 = o.t + (contig(next.n, dN) && dN < tip * 1.8 ? dN / 2 : tip / 2);
+      out.push({ ...o, t0, t1, an });
+    });
+  }
+  return (NM_SECTORES = out);
+}
+function zonaSector(sec) {
+  const o = nmSectores().find((x) => x.n === sec); if (!o) return '';
+  const x = Math.cos(o.t), y = Math.sin(o.t);
+  const grada = o.an.nom + (sec >= 116 && sec <= 119 ? ' · Grada de animación' : '');
+  let z;
+  if (Math.abs(y) > 0.8) z = `Lateral ${y < 0 ? 'Oeste (Corts Valencianes)' : 'Este (Benicalap)'}${Math.abs(x) < 0.2 ? ', centro' : ''}`;
+  else if (Math.abs(x) > 0.8) z = `Fondo ${x > 0 ? 'Norte (Palau de Congressos)' : 'Sur (Nuevo Centro)'}${Math.abs(y) < 0.2 ? ', centro' : ''}`;
+  else z = `Esquina ${x > 0 ? 'Norte' : 'Sur'}-${y < 0 ? 'Oeste' : 'Este'}`;
+  return `${grada} · ${z}`;
+}
+const abonosSector = (sec) => S.abonos.filter((a) => String(a.sector || '').trim() === String(sec));
+function mapaNouMestalla() {
+  const sel = S.secSel || null;
+  const hueco = 0.004;
+  let svg = '';
+  // fondos grises (palcos, túneles, hospitality)
+  svg += `<path d="${nmSector({ o: [190, 148], i: [112, 76] }, 0, Math.PI)}" fill="#d6d9dd"/><path d="${nmSector({ o: [190, 148], i: [112, 76] }, Math.PI, 2 * Math.PI)}" fill="#d6d9dd"/>`;
+  for (const o of nmSectores()) {
+    const nuestro = NM_PROPIOS.includes(o.n);
+    const nAb = abonosSector(o.n).length;
+    const col = o.n >= 116 && o.n <= 119 ? '#d7a6d8' : o.an.col;
+    const c = (o.t0 + o.t1) / 2;
+    const lp = nmPt([(o.an.i[0] + o.an.o[0]) / 2, (o.an.i[1] + o.an.o[1]) / 2], c);
+    const fs = o.an.id === 'baja' ? 6.2 : o.an.id === 'media' ? 6.4 : 6.8;
+    svg += `<g class="nm-sec${sel === o.n ? ' sel' : ''}${nuestro ? ' nuestro' : ''}${nAb ? ' con' : ''}" data-acc="selSector" data-sec="${o.n}"><title>Sector ${o.n}${nAb ? ` · ${nAb} abono${nAb > 1 ? 's' : ''} de la peña` : ''}</title>
+      <path d="${nmSector(o.an, o.t0 + hueco, o.t1 - hueco)}" fill="${nuestro ? '#111' : col}"/><text x="${lp[0]}" y="${lp[1]}" font-size="${nuestro ? 9 : fs}">${o.n}</text></g>`;
+  }
+  // campo
+  svg += `<rect x="-104" y="-68" width="208" height="136" rx="3" fill="#f4f4f4" stroke="#c9ccd0"/>
+    <g stroke="#b9bdc2" stroke-width="1" fill="none"><rect x="-98" y="-62" width="196" height="124"/><line x1="0" y1="-62" x2="0" y2="62"/><circle r="15"/>
+    <rect x="-98" y="-26" width="26" height="52"/><rect x="72" y="-26" width="26" height="52"/></g>`;
+  // globos con nº de abonos en nuestros sectores
+  for (const n of NM_PROPIOS) {
+    const o = nmSectores().find((x) => x.n === n); const c = (o.t0 + o.t1) / 2;
+    const p = nmPt([o.an.o[0] + 34, o.an.o[1] + 40], c);
+    svg += `<g class="nm-globo" data-acc="selSector" data-sec="${n}"><rect x="${p[0] - 26}" y="${p[1] - 10}" width="52" height="20" rx="10"/><text x="${p[0]}" y="${p[1]}">${abonosSector(n).length} abonos</text></g>`;
+  }
+  svg += `<g class="nm-card"><text x="0" y="-262">OESTE</text><text x="0" y="272">ESTE</text>
+    <text x="-318" y="0" transform="rotate(-90 -318 0)">SUR</text><text x="324" y="0" transform="rotate(90 324 0)">NORTE</text></g>`;
+  const info = (sec) => {
+    const ab = abonosSector(sec);
+    return `<div class="nm-info" style="--c:${NM_PROPIOS.includes(sec) ? '#111' : (nmSectores().find((x) => x.n === sec)?.an.col || '#999')}"><div class="nm-num">${sec}</div><div><b>Sector ${sec}</b><div class="nota">${zonaSector(sec)}${sec >= 338 && sec <= 340 ? ' · zona visitante en Liga y Copa' : ''}</div>
+      ${ab.length ? `<div class="nm-lista">${ab.map((a) => `<span>${esc(a.titular)}</span>`).join('')}</div>` : '<div class="nota">Ningún abono de la peña en este sector.</div>'}</div></div>`;
+  };
+  const resumen = sel ? info(sel) : NM_PROPIOS.map(info).join('');
+  const ley = NM_ANILLOS.map((a) => `<span><i style="background:${a.col}"></i>${a.nom}</span>`).join('') + '<span><i style="background:#d7a6d8"></i>Animación</span><span><i style="background:#111"></i>Nuestros</span>';
+  return `<div class="tarjeta nm-tarj"><div class="nm-cab"><h2>🏟 Nou Mestalla · sectores 2027-28</h2>${sel ? '<button class="enlace" data-acc="selSector" data-sec="">Ver nuestros sectores</button>' : ''}</div>
+    <div class="nm-ley">${ley}</div>
+    <div class="nm-wrap"><svg viewBox="-336 -282 672 566" class="nm-svg" role="img" aria-label="Plano de sectores del Nou Mestalla">${svg}</svg>
+    <div class="nm-lado">${resumen}<p class="nota peq">Toca cualquier sector para ver en qué grada y zona está y si hay abonos de la peña.</p></div></div></div>`;
+}
+ACC.selSector = (el) => { const v = Number(el.dataset.sec); S.secSel = v && S.secSel !== v ? v : null; pintar(); };
 ACC.verPin = (b) => { S.verPin[b.dataset.id] = !S.verPin[b.dataset.id]; pintar(); };
 function formAbono(a = {}) {
   return `<div class="form">
