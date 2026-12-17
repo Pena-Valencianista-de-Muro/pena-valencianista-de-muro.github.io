@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import {
   ESTADOS, esc, limpiarIban, ibanValido, ibanBonito, mascara, idAcreedor, eur, fecha, fechaHora, hoyIso, sello,
   xmlSepa, csv, urlWhatsapp, siguienteTemporada, nombrePila,
-} from './util.js?v=31';
+} from './util.js?v=32';
 
 const SUPABASE_URL = 'https://ejxdgyrffengmkmpuvjh.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVqeGRneXJmZmVuZ21rbXB1dmpoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyODA0NjEsImV4cCI6MjExMTg1NjQ2MX0.m6wO0dhs46PGZoP1Ho21FmxE-enRTH2XTrC2AMUcwIQ';
@@ -322,7 +322,7 @@ const DOMINIO_USUARIOS = '@pvmuro.local';
 const aCorreo = (u) => { const t = String(u || '').trim().toLowerCase(); return t.includes('@') ? t : t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9._-]/g, '') + DOMINIO_USUARIOS; };
 const verUsuario = (e) => String(e || '').endsWith(DOMINIO_USUARIOS) ? String(e).slice(0, -DOMINIO_USUARIOS.length) : e;
 // ---------- actualización automática: si hay versión nueva publicada, recarga sola
-const VERSION_APP = 31;
+const VERSION_APP = 32;
 (async () => {
   try {
     const v = Number((await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text())).trim());
@@ -2340,7 +2340,7 @@ VISTAS.censo = () => {
   return `<div class="barra">${volver}<h1>Lista de socios</h1>
     <input type="search" class="buscador" id="busca-censo" placeholder="Buscar nombre, nº, DNI, teléfono, calle…" value="${esc(S.buscaCenso)}" data-tecleo="buscaCenso">
     ${S.admin ? '<button class="btn" data-acc="nuevoCenso">+ Añadir socio</button>' : ''}
-    <button class="btn gris" data-acc="excelCenso">⬇ Excel</button><button class="btn gris" data-acc="imprimirCenso">🖨 Imprimir</button></div>
+    <button class="btn gris" data-acc="excelCenso">⬇ Excel</button><button class="btn gris" data-acc="pdfCenso">⬇ PDF</button><button class="btn gris" data-acc="imprimirCenso">🖨 Imprimir</button></div>
   <div class="kpis">
     <div class="kpi"><div class="et">Socios</div><div class="val">${vivos.length}</div></div>
     <div class="kpi"><div class="et">🏦 Por banco</div><div class="val">${banco}</div></div>
@@ -2435,7 +2435,7 @@ ACC.imprimirCenso = () => {
   const lista = ordenFamilias(filasCenso());
   imprimir(`<style>tr.nuevo td{background:#fff2cc;font-weight:700}tr.fam td:first-child{border-left:4px solid #f39200}</style><div class="doc"><h1>LISTA DE SOCIOS</h1><div class="sub">${esc(S.config.nombre_pena || 'Peña Valencianista de Muro')} · ${new Date().toLocaleDateString('es-ES')} · ${lista.length} socios</div>
     <table><thead><tr><th>Nº</th><th>Antig.</th><th>Nombre y apellidos</th><th>DNI</th><th>Dirección</th><th>Teléfono</th><th>Población</th><th>Pago</th></tr></thead><tbody>
-    ${lista.map((c) => `<tr class="${esNuevo(c) ? 'nuevo' : ''} ${familiaDe(c).length > 1 ? 'fam' : ''}"><td>${c.num}</td><td>${c.antiguedad ?? ''}</td><td>${esc(c.nombre)}${c.nino ? ' (niño)' : ''}${esNuevo(c) ? ' · NUEVO' : ''}${titularDe(c) ? ` · va con nº ${titularDe(c).num}` : ''}</td><td>${esc(c.dni || '')}</td><td>${esc(c.direccion || '')}</td><td>${esc(c.telefono || '')}</td><td>${esc(c.poblacion || '')}</td><td>${pagoCenso(c) === 'banco' ? 'Banco' : 'Metálico'}</td></tr>`).join('')}</tbody></table>
+    ${lista.map((c) => `<tr class="${esNuevo(c) ? 'nuevo' : ''} ${familiaDe(c).length > 1 ? 'fam' : ''}"><td>${c.num}</td><td>${c.antiguedad ?? ''}</td><td>${esc(c.nombre)}${c.nino ? ' (niño)' : ''}${esNuevo(c) ? ' · NUEVO' : ''}${titularDe(c) ? ` · va con nº ${titularDe(c).num}` : ''}</td><td>${esc(c.dni || '')}</td><td>${esc(c.direccion || '')}</td><td>${esc(c.telefono || '')}</td><td>${esc(c.poblacion || '')}</td><td>${pagoCenso(c) === 'banco' ? '<span style="background:#ddebf7;color:#1f4e79;font-weight:700;padding:2px 6px;border-radius:4px">Banco</span>' : '<span style="background:#fce4d6;color:#9c4a00;font-weight:700;padding:2px 6px;border-radius:4px">Metálico</span>'}</td></tr>`).join('')}</tbody></table>
     <p style="font-size:11px">Fondo amarillo = socio nuevo esta temporada (${esc(activa()?.nombre || '')}). Raya naranja = van juntos (titular y acompañantes).</p></div>`);
 };
 
@@ -3243,12 +3243,73 @@ ACC.excelCenso = async (b) => {
         cuota: e.incluido ? `Con nº ${e.incluido.num}` : e.pagada ? 'Pagada' : 'Pendiente', notas: c.notas || '' });
       if (esNuevo(c)) row.eachCell({ includeEmpty: true }, (x) => { x.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF2CC' } }; x.font = { bold: true }; });
       if (fam.length > 1) row.getCell(1).border = { left: { style: 'thick', color: { argb: 'FFF39200' } } };
+      const cp = row.getCell('pago'), banco = pagoCenso(c) === 'banco';
+      cp.value = banco ? '🏦 Banco' : '💶 Metálico';
+      cp.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: banco ? 'FFDDEBF7' : 'FFFCE4D6' } };
+      cp.font = { bold: true, color: { argb: banco ? 'FF1F4E79' : 'FF9C4A00' } };
+      cp.alignment = { horizontal: 'center' };
     }
+    ws.autoFilter = { from: 'A1', to: 'M1' };
+    const nB = lista.filter((c) => pagoCenso(c) === 'banco').length;
     ws.addRow([]);
+    const r1 = ws.addRow(['', '', `🏦 Domiciliación (banco): ${nB}`]); r1.getCell(3).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDDEBF7' } }; r1.getCell(3).font = { bold: true, color: { argb: 'FF1F4E79' } };
+    const r2 = ws.addRow(['', '', `💶 Metálico (en mano): ${lista.length - nB}`]); r2.getCell(3).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFCE4D6' } }; r2.getCell(3).font = { bold: true, color: { argb: 'FF9C4A00' } };
     ws.addRow(['', '', `Fondo amarillo = nuevo esta temporada (${t}). Raya naranja = van juntos.`]).getCell(3).font = { italic: true, color: { argb: 'FF777777' } };
     const buf = await wb.xlsx.writeBuffer();
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
     a.download = `Lista_socios_${hoyIso()}.xlsx`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   } catch (e) { aviso('No se ha podido crear el Excel: ' + (e.message || e), true); }
+  b.disabled = false;
+};
+
+// ---------- PDF de la lista de socios
+function cargarScript(src) { return new Promise((ok, ko) => { if (document.querySelector(`script[src="${src}"]`)) return ok(); const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = () => ko(new Error('No se pudo cargar ' + src)); document.head.appendChild(sc); }); }
+ACC.pdfCenso = async (b) => {
+  b.disabled = true;
+  try {
+    await cargarScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    await cargarScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js');
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+    const t = activa()?.nombre || '', lista = ordenFamilias(filasCenso());
+    const nB = lista.filter((c) => pagoCenso(c) === 'banco').length;
+    doc.setFontSize(15); doc.setFont('helvetica', 'bold');
+    doc.text(`LISTA DE SOCIOS · ${S.config.nombre_pena || 'Peña Valencianista de Muro'}`, 12, 14);
+    doc.setFontSize(9); doc.setFont('helvetica', 'normal');
+    doc.text(`${new Date().toLocaleDateString('es-ES')} · ${lista.length} socios · Banco: ${nB} · Metálico: ${lista.length - nB} · Temporada ${t}`, 12, 20);
+    const filas = lista.map((c) => {
+      const e = estadoCuotaCenso(c), tit = titularDe(c);
+      return [c.num, c.antiguedad ?? '', c.nombre + (c.nino ? ' (niño)' : '') + (esNuevo(c) ? '  · NUEVO' : ''), c.dni || '', c.telefono || '', c.poblacion || '',
+        pagoCenso(c) === 'banco' ? 'Banco' : 'Metálico', e.incluido ? `Con nº ${e.incluido.num}` : e.pagada ? 'Pagada' : 'Pendiente', tit ? `nº ${tit.num}` : ''];
+    });
+    doc.autoTable({
+      startY: 24, head: [['Nº', 'Antig.', 'Nombre y apellidos', 'DNI', 'Teléfono', 'Población', 'Pago', `Cuota ${t}`, 'Va con']], body: filas,
+      styles: { fontSize: 8, cellPadding: 1.6 }, headStyles: { fillColor: [17, 17, 17], textColor: 255 },
+      columnStyles: { 0: { cellWidth: 11, halign: 'right' }, 1: { cellWidth: 13, halign: 'right' }, 2: { cellWidth: 78 }, 6: { cellWidth: 22, halign: 'center', fontStyle: 'bold' } },
+      didParseCell: (d) => {
+        if (d.section !== 'body') return;
+        const c = lista[d.row.index];
+        if (esNuevo(c)) { d.cell.styles.fillColor = [255, 242, 204]; d.cell.styles.fontStyle = 'bold'; }
+        if (d.column.index === 6) {
+          const banco = pagoCenso(c) === 'banco';
+          d.cell.styles.fillColor = banco ? [221, 235, 247] : [252, 228, 214];
+          d.cell.styles.textColor = banco ? [31, 78, 121] : [156, 74, 0];
+        }
+      },
+      didDrawCell: (d) => {
+        if (d.section === 'body' && d.column.index === 0 && familiaDe(lista[d.row.index]).length > 1) {
+          doc.setFillColor(243, 146, 0); doc.rect(d.cell.x, d.cell.y, 1.2, d.cell.height, 'F');
+        }
+      },
+      didDrawPage: () => {
+        const h = doc.internal.pageSize.getHeight();
+        doc.setFontSize(7.5); doc.setTextColor(110);
+        doc.text('Pago: azul = Banco (domiciliación) · naranja = Metálico (en mano). Fondo amarillo = nuevo esta temporada. Raya naranja = van juntos.', 12, h - 6);
+        doc.text(`Página ${doc.internal.getNumberOfPages()}`, doc.internal.pageSize.getWidth() - 30, h - 6);
+        doc.setTextColor(0);
+      },
+    });
+    doc.save(`Lista_socios_${hoyIso()}.pdf`);
+  } catch (e) { aviso('No se ha podido crear el PDF: ' + (e.message || e), true); }
   b.disabled = false;
 };
