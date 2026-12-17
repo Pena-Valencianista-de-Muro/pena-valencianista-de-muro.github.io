@@ -379,7 +379,7 @@
 <div id="justificante"></div>
 <script>
 // actualización automática de la página
-const VERSION_MIPENA = 29;
+const VERSION_MIPENA = 30;
 fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()).then(async (t) => {
   const v = Number(t.trim()); let ya = null; try { ya = sessionStorage.getItem('mp_recargado'); } catch { /* nada */ }
   if (v > VERSION_MIPENA && ya !== String(v)) { try { sessionStorage.setItem('mp_recargado', String(v)); } catch { /* nada */ } await fetch('mipena.html', { cache: 'reload' }).catch(() => {}); location.reload(); }
@@ -657,7 +657,7 @@ fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()
       <div class="importe" id="importe">${d.personas ? eur(imp) : '—'}</div>
       <div class="estado">${est === 'Cobrado' ? '✅ Pagada' : est === 'Pagado en mano' ? '✅ Pagada en mano' : est === 'Devuelto' ? '⚠️ Recibo devuelto' : est === 'Pendiente' ? '⏳ Pendiente de cobro' : est === 'No paga' ? 'No paga esta temporada' : 'Sin cuota'}</div>
       <div class="det">${d.personas ? `${d.personas} persona(s) × ${eur(d.precio)}` : ''}${est === 'Pendiente' ? (d.metalico ? ' · pagas en mano al tesorero' : ` · se cobrará en tu cuenta acabada en ${esc(d.iban.slice(-4))}`) : ''}${d.fechaPago ? ` · pagada el ${new Date(d.fechaPago).toLocaleDateString('es-ES')}` : ''}</div>
-      ${est === 'Pendiente' && d.metalico ? '<div class="aviso-b">💶 Puedes pagarla en mano al tesorero o en el bar de la peña.</div>' : ''}
+      ${d.incluidoCon ? `<div class="aviso-b">👥 Tu cuota va junto con la de <b>${esc(d.incluidoCon)}</b>.</div>` : est === 'Pendiente' && d.metalico ? '<div class="aviso-b">💶 Puedes pagarla en mano al tesorero o en el bar de la peña.</div>' : ''}
       ${est === 'Devuelto' ? `<div class="aviso-b">Puedes pagar por Bizum al tesorero${d.ibanPena ? ` o por transferencia a <b>${esc(d.ibanPena)}</b>` : ''}, indicando tu nombre.</div>` : ''}
       ${pagada ? `<button class="boton-b" onclick="justificante('${esc(d.temporada)}')">⬇ Descargar justificante</button>` : ''}
       ${d.cuotas.filter((c) => c.temporada !== d.temporada && ['Cobrado', 'Pagado en mano'].includes(c.estado)).length ? `<div class="anteriores">Anteriores: ${d.cuotas.filter((c) => c.temporada !== d.temporada && ['Cobrado', 'Pagado en mano'].includes(c.estado)).slice(0, 3).map((c) => `<button onclick="justificante('${esc(c.temporada)}')">${esc(c.temporada)}</button>`).join(' · ')}</div>` : ''}`;

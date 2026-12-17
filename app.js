@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import {
   ESTADOS, esc, limpiarIban, ibanValido, ibanBonito, mascara, idAcreedor, eur, fecha, fechaHora, hoyIso, sello,
   xmlSepa, csv, urlWhatsapp, siguienteTemporada, nombrePila,
-} from './util.js?v=29';
+} from './util.js?v=31';
 
 const SUPABASE_URL = 'https://ejxdgyrffengmkmpuvjh.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVqeGRneXJmZmVuZ21rbXB1dmpoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyODA0NjEsImV4cCI6MjExMTg1NjQ2MX0.m6wO0dhs46PGZoP1Ho21FmxE-enRTH2XTrC2AMUcwIQ';
@@ -322,7 +322,7 @@ const DOMINIO_USUARIOS = '@pvmuro.local';
 const aCorreo = (u) => { const t = String(u || '').trim().toLowerCase(); return t.includes('@') ? t : t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9._-]/g, '') + DOMINIO_USUARIOS; };
 const verUsuario = (e) => String(e || '').endsWith(DOMINIO_USUARIOS) ? String(e).slice(0, -DOMINIO_USUARIOS.length) : e;
 // ---------- actualización automática: si hay versión nueva publicada, recarga sola
-const VERSION_APP = 29;
+const VERSION_APP = 31;
 (async () => {
   try {
     const v = Number((await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text())).trim());
@@ -893,8 +893,16 @@ ACC.verGrupo = (b) => {
     <div class="campo ancho"><label>Nombre o nota del grupo (opcional)</label><input id="g-nom" value="${esc(g.nombre || '')}"></div>
     <div class="campo ancho"><label>Personas: una por línea (máximo ${Math.min(NUM_PASES, abonosReparto().length)})</label>
       <textarea id="g-per" rows="14">${esc((g.personas || []).join('\n'))}</textarea></div></div>
+    ${panelFamiliasGrupo(g)}
     <div class="acciones"><button class="btn rojo" data-acc="borrarGrupo" data-n="${g.num}">Borrar grupo</button><span style="flex:1"></span>
       <button class="btn gris" data-acc="cerrar">Cancelar</button><button class="btn" data-acc="guardarGrupo" data-n="${g.num}">Guardar</button></div>`, 'cajon');
+};
+ACC.addFamiliaGrupo = (b) => {
+  const fam = familiaDe(S.censo.find((c) => c.num === Number(b.dataset.num)));
+  const ta = $('#g-per'), ya = ta.value.split('\n').map((x) => x.trim()).filter(Boolean);
+  const faltan = fam.filter((c) => !ya.some((n) => mismaPersona(n, c.nombre))).map((c) => c.nombre);
+  ta.value = [...ya, ...faltan].join('\n'); b.closest('.fam-g')?.classList.add('ok'); b.remove();
+  aviso(faltan.length ? `Añadidos: ${faltan.join(', ')}. Pulsa Guardar.` : 'Ya estaban todos.');
 };
 ACC.guardarGrupo = async (b) => {
   const n = Number(b.dataset.n);
@@ -1294,7 +1302,9 @@ ACC.verAlta = (b) => {
       <div class="campo"><label>Personas</label><input id="al-pers" type="number" min="1" max="20" value="${a.personas}"></div>
       <div class="campo"><label>IBAN ${ibanValido(a.iban) ? '<span class="ok">✓</span>' : '<span class="mal">✗ revisar</span>'}</label><input id="al-iban" class="mono" value="${esc(ibanBonito(a.iban))}"></div>
       <div class="campo ancho"><label>Titular de la cuenta</label><input id="al-titular" value="${esc(a.titular || '')}"></div>
-      ${a.acompanantes ? `<div class="campo ancho"><label>Acompañantes</label><textarea id="al-acomp" rows="2">${esc(a.acompanantes)}</textarea></div>` : ''}
+      ${acompAlta(a).map((x, i) => `<div class="campo ancho acomp-al"><label>👤 Acompañante ${i + 1}</label><div class="fila-ac">
+        <input class="al-ac-nom" value="${esc(x.nombre || '')}" placeholder="Nombre y apellidos"><input class="al-ac-dni" value="${esc(x.dni || '')}" placeholder="DNI">
+        <label class="chk"><input type="checkbox" class="al-ac-nino" ${x.nino ? 'checked' : ''}> menor</label></div></div>`).join('')}
     </div>
     <p style="margin:10px 0 4px"><b>Firma</b> · aceptó las condiciones (${eur(Number(a.precio || 0))} por persona)</p>
     <img src="${esc(a.firma)}" alt="Firma" style="max-width:100%;height:110px;border:1px solid var(--borde);border-radius:8px;background:#fff">
@@ -1315,7 +1325,7 @@ function htmlMandato(a, num, mand) {
       <tr><td>Teléfono / correo</td><td>${esc([a.telefono, a.email].filter(Boolean).join(' · '))}</td></tr>
       <tr><td>IBAN</td><td style="font-family:monospace">${esc(ibanBonito(a.iban))}</td></tr>
       <tr><td>Personas · cuota</td><td>${a.personas} × ${eur(Number(a.precio || 0))} por temporada</td></tr>
-      ${a.acompanantes ? `<tr><td>Acompañantes</td><td style="white-space:pre-line">${esc(a.acompanantes)}</td></tr>` : ''}
+      ${acompAlta(a).length ? `<tr><td>Acompañantes</td><td>${acompAlta(a).map((x) => esc(x.nombre) + (x.dni ? ' · ' + esc(x.dni) : '') + (x.nino ? ' (menor)' : '')).join('<br>')}</td></tr>` : ''}
       <tr><td>Fecha y lugar de firma</td><td>${fechaHora(a.creado)} · firmado electrónicamente en el formulario web</td></tr>
       <tr><td>Firma del deudor</td><td><img src="${esc(a.firma)}" style="height:90px"></td></tr>
     </table></div>`;
@@ -1339,7 +1349,8 @@ ACC.aprobarAlta = async (b) => {
   const t = activa();
   const num = Math.max(0, ...S.socios.map((x) => x.num)) + 1;
   const mand = 'CL' + String(Math.max(0, ...S.socios.map((x) => Number(String(x.mandato_ref || '').replace(/\D/g, '')) || 0)) + 1).padStart(3, '0');
-  const acomp = $('#al-acomp') ? val('al-acomp') : '';
+  const acompL = [...document.querySelectorAll('.acomp-al')].map((el) => ({ nombre: el.querySelector('.al-ac-nom').value.trim().toUpperCase().replace(/\s+/g, ' '), dni: el.querySelector('.al-ac-dni').value.trim().toUpperCase(), nino: el.querySelector('.al-ac-nino').checked })).filter((x) => x.nombre);
+  const acomp = acompL.map((x) => x.nombre).join(', ');
   const obs = [acomp ? 'Con: ' + acomp.replace(/\n+/g, ', ') : '', val('al-dni') ? 'DNI ' + val('al-dni') : '', val('al-dir'), 'Alta por formulario web'].filter(Boolean).join(' · ');
   let r = await sb.from('socios').insert({ num, nombre, mandato_ref: mand, mandato_fecha: a.creado.slice(0, 10), alta_temporada: t.nombre, activo: true, observaciones: obs.slice(0, 500) });
   if (fallo(r.error)) { b.disabled = false; return; }
@@ -1348,12 +1359,17 @@ ACC.aprobarAlta = async (b) => {
   if (pers > 0 && !t.cerrada) await sb.from('cuotas').insert({ temporada: t.nombre, socio_num: num, personas: pers, estado: 'Pendiente' });
   await sb.from('solicitudes_alta').update({ estado: 'aprobada', revisado: new Date().toISOString(), socio_num: num }).eq('id', a.id);
   const numLista = Math.max(0, ...S.censo.map((c) => c.num)) + 1;
-  await sb.from('censo').insert({ num: numLista, antiguedad: Math.max(0, ...S.censo.map((c) => c.antiguedad || 0)) + 1, nombre, dni: (val('al-dni') || a.dni || '').toUpperCase() || null,
-    direccion: (val('al-dir') || a.direccion || '').toUpperCase() || null, poblacion: (a.poblacion || '').toUpperCase() || null, telefono: val('al-tel') || a.telefono || null, socio_num: num });
+  await sb.from('censo').insert({ num: numLista, alta_temporada: activa()?.nombre || null, antiguedad: Math.max(0, ...S.censo.map((c) => c.antiguedad || 0)) + 1, nombre, dni: (val('al-dni') || a.dni || '').toUpperCase() || null,
+    direccion: (a.direccion || val('al-dir') || '').toUpperCase() || null, poblacion: (a.poblacion || '').toUpperCase() || null, telefono: val('al-tel') || a.telefono || null, socio_num: num });
+  const antig = Math.max(0, ...S.censo.map((c) => c.antiguedad || 0)) + 1;
+  for (const [i, x] of acompL.entries()) {
+    await sb.from('censo').insert({ num: numLista + 1 + i, alta_temporada: activa()?.nombre || null, antiguedad: antig + 1 + i, nombre: x.nombre, dni: x.dni || null, nino: !!x.nino,
+      direccion: (a.direccion || '').toUpperCase() || null, poblacion: (a.poblacion || '').toUpperCase() || null, titular_num: numLista, notas: 'Acompañante de ' + nombre });
+  }
   await registrar('Alta', nombre, null, `Nº ${numLista} en la lista · ${mand} · formulario web`);
   const tel = val('al-tel');
   await cargar(); pintar();
-  abrirModal(`<h2>✅ ${esc(nombre)} es socio nº ${numLista}</h2><p>Mandato <b>${esc(mand)}</b>. Su cuota de ${esc(t.nombre)} (${pers} persona/s) ya está en «Pendiente».</p>
+  abrirModal(`<h2>✅ ${esc(nombre)} es socio nº ${numLista}</h2>${acompL.length ? `<p>👥 Y sus acompañantes ya están en la Lista de socios: ${acompL.map((x, i) => `<b>${esc(x.nombre)}</b> (nº ${numLista + 1 + i})`).join(', ')}.</p>` : ''}<p>Mandato <b>${esc(mand)}</b>. Su cuota de ${esc(t.nombre)} (${pers} persona/s) ya está en «Pendiente».</p>
     <p class="nota">Guarda la orden firmada en PDF para tus archivos.</p>
     <div class="acciones" style="flex-wrap:wrap"><button class="btn gris" data-acc="imprimirMandatoSocio" data-id="${a.id}" data-num="${num}" data-m="${esc(mand)}">Guardar orden firmada (PDF)</button>
       ${tel ? `<a class="btn gris" target="_blank" rel="noopener" href="${esc(urlWhatsapp(tel, `¡Hola ${nombrePila(nombre)}! Ya eres socio nº ${numLista} de la Peña Valencianista de Muro. Entra en «Mi peña» con tu DNI y tu primer apellido: ${urlMiPena()} ¡Bienvenido y Amunt Valencia! 🦇`))}">Darle la bienvenida por WhatsApp</a>` : ''}
@@ -2249,8 +2265,8 @@ ACC.copiaExcel = async () => {
   const hoja = (nombre, filas) => X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(filas), nombre);
   hoja('Socios', [['Nº', 'Nombre', 'IBAN', 'Teléfono', 'Email', 'Ref. mandato', 'Fecha firma', 'Alta', 'Activo', 'Baja', 'Observaciones'],
     ...S.socios.map((s) => { const p = S.priv[s.num] || {}; return [s.num, s.nombre, p.iban || '', p.telefono || '', p.email || '', s.mandato_ref || '', s.mandato_fecha || '', s.alta_temporada || '', s.activo ? 'Sí' : 'No', s.baja_temporada || '', s.observaciones || '']; })]);
-  hoja('Lista de socios', [['Nº', 'Antigüedad', 'Nombre', 'DNI', 'Dirección', 'Población', 'Teléfono', 'Niño', 'Pago', 'Baja', 'Notas'],
-    ...S.censo.map((c) => [c.num, c.antiguedad ?? '', c.nombre, c.dni || '', c.direccion || '', c.poblacion || '', c.telefono || '', c.nino ? 'Sí' : '', pagoCenso(c) === 'banco' ? 'Banco' : 'Metálico', c.baja ? 'Sí' : '', c.notas || ''])]);
+  hoja('Lista de socios', [['Nº', 'Antigüedad', 'Nombre', 'Nuevo', 'Va con', 'DNI', 'Dirección', 'Población', 'Teléfono', 'Niño', 'Pago', 'Baja', 'Notas'],
+    ...ordenFamilias(S.censo).map((c) => [c.num, c.antiguedad ?? '', c.nombre, esNuevo(c) ? 'NUEVO ' + c.alta_temporada : '', titularDe(c) ? `nº ${titularDe(c).num} ${titularDe(c).nombre}` : '', c.dni || '', c.direccion || '', c.poblacion || '', c.telefono || '', c.nino ? 'Sí' : '', pagoCenso(c) === 'banco' ? 'Banco' : 'Metálico', c.baja ? 'Sí' : '', c.notas || ''])]);
   hoja('Cobros en mano', [['Nº', 'Socio', 'Temporada', 'Importe', 'Fecha', 'Nota', 'Cobrado por'], ...S.pagosMet.map((p) => { const c = S.censo.find((x) => x.num === p.censo_num); return [p.censo_num, c?.nombre || '', p.temporada, Number(p.importe), p.fecha, p.nota || '', p.usuario || '']; })]);
   for (const t of S.temporadas) {
     hoja(t.nombre, [['Nº', 'Socio', 'Personas', 'Importe', 'Estado', 'Observaciones'],
@@ -2269,7 +2285,9 @@ arrancar();
 
 // ======================================================================= LISTA COMPLETA DE SOCIOS (censo)
 S.censo = S.censo || []; S.buscaCenso = ''; S.filtroCenso = 'todos'; S.pobCenso = '';
-const pagoCenso = (c) => { const s = c.socio_num ? socio(c.socio_num) : null; return s && s.activo ? 'banco' : 'metalico'; };
+const titularDe = (c) => (c?.titular_num ? S.censo.find((x) => x.num === c.titular_num && x.num !== c.num) || null : null);
+const acompDe = (c) => S.censo.filter((x) => x.titular_num === c.num && !x.baja);
+const pagoCenso = (c, prof = 0) => { const t = prof < 3 ? titularDe(c) : null; if (t) return pagoCenso(t, prof + 1); const s = c.socio_num ? socio(c.socio_num) : null; return s && s.activo ? 'banco' : 'metalico'; };
 const telLimpio = (t) => String(t || '').replace(/\D/g, '');
 const esMovil = (t) => /^[67]\d{8}$/.test(telLimpio(t));
 function filasCenso() {
@@ -2282,6 +2300,8 @@ function filasCenso() {
     if (S.filtroCenso === 'ninos' && !c.nino) return false;
     if (S.filtroCenso === 'sintel' && c.telefono) return false;
     if (S.filtroCenso === 'sinpagar' && estadoCuotaCenso(c).pagada) return false;
+    if (S.filtroCenso === 'nuevos' && !esNuevo(c)) return false;
+    if (S.filtroCenso === 'familias' && familiaDe(c).length < 2) return false;
     if (S.pobCenso && c.poblacion !== S.pobCenso) return false;
     if (!b) return true;
     return c.nombre.toLowerCase().includes(b) || String(c.num) === b || String(c.antiguedad) === b ||
@@ -2290,12 +2310,13 @@ function filasCenso() {
   });
 }
 function tablaCenso() {
-  const lista = filasCenso();
+  const lista = ordenFamilias(filasCenso());
   const filas = lista.map((c) => {
     const pg = pagoCenso(c);
-    return `<tr class="clic ${c.baja ? 'baja' : ''}" data-acc="verCenso" data-num="${c.num}">
+    const fam = familiaDe(c);
+    return `<tr class="clic ${c.baja ? 'baja' : ''} ${esNuevo(c) ? 'fila-nueva' : ''} ${fam.length > 1 ? 'fila-fam' : ''}" ${fam.length > 1 ? `style="--fam:${colorFamilia(fam[0].num)}"` : ''} data-acc="verCenso" data-num="${c.num}">
       <td class="num"><b>${c.num}</b></td><td class="num">${c.antiguedad ?? ''}</td>
-      <td><b>${esc(c.nombre)}</b>${S.admin && S.notas[claveNotaCenso(c)] ? ' <span title="Tiene nota privada">🔒</span>' : ''}${c.nino ? ' <span class="etq e-Pendiente">niño</span>' : ''}${c.notas ? `<div class="nota peq">${esc(c.notas)}</div>` : ''}</td>
+      <td><b>${esc(c.nombre)}</b>${S.admin && S.notas[claveNotaCenso(c)] ? ' <span title="Tiene nota privada">🔒</span>' : ''}${c.nino ? ' <span class="etq e-Pendiente">niño</span>' : ''}${esNuevo(c) ? ` <span class="etq e-nuevo">🆕 Nuevo ${esc(c.alta_temporada)}</span>` : ''}${titularDe(c) ? `<div class="va-con">👥 va con <b>${esc(titularDe(c).nombre)}</b> (nº ${titularDe(c).num})</div>` : ''}${acompDe(c).length ? `<div class="va-con">👥 +${acompDe(c).length} acompañante${acompDe(c).length > 1 ? 's' : ''}: ${acompDe(c).map((x) => esc(nombrePila(x.nombre))).join(', ')}</div>` : ''}${c.notas ? `<div class="nota peq">${esc(c.notas)}</div>` : ''}</td>
       <td class="mono">${esc(c.dni || '')}</td><td>${esc(c.direccion || '')}</td><td>${esc(c.poblacion || '')}</td>
       <td class="mono">${esc(c.telefono || '')}</td>
       <td>${pg === 'banco' ? '<span class="etq e-Cobrado">🏦 Banco</span>' : '<span class="etq e-Metal">💶 Metálico</span>'}</td>
@@ -2315,11 +2336,11 @@ VISTAS.censo = () => {
   const huecos = [];
   const max = Math.max(0, ...S.censo.map((c) => c.num));
   for (let i = 1; i <= max; i++) if (!S.censo.some((c) => c.num === i)) huecos.push(i);
-  const filtros = [['todos', 'Todos'], ['sinpagar', '⏳ Sin pagar'], ['banco', '🏦 Banco'], ['metalico', '💶 Metálico'], ['ninos', 'Niños'], ['sintel', 'Sin teléfono'], ['bajas', 'Bajas']];
+  const filtros = [['todos', 'Todos'], ['nuevos', `🆕 Nuevos (${S.censo.filter((c) => !c.baja && esNuevo(c)).length})`], ['familias', '👥 Van juntos'], ['sinpagar', '⏳ Sin pagar'], ['banco', '🏦 Banco'], ['metalico', '💶 Metálico'], ['ninos', 'Niños'], ['sintel', 'Sin teléfono'], ['bajas', 'Bajas']];
   return `<div class="barra">${volver}<h1>Lista de socios</h1>
     <input type="search" class="buscador" id="busca-censo" placeholder="Buscar nombre, nº, DNI, teléfono, calle…" value="${esc(S.buscaCenso)}" data-tecleo="buscaCenso">
     ${S.admin ? '<button class="btn" data-acc="nuevoCenso">+ Añadir socio</button>' : ''}
-    <button class="btn gris" data-acc="imprimirCenso">🖨 Imprimir</button></div>
+    <button class="btn gris" data-acc="excelCenso">⬇ Excel</button><button class="btn gris" data-acc="imprimirCenso">🖨 Imprimir</button></div>
   <div class="kpis">
     <div class="kpi"><div class="et">Socios</div><div class="val">${vivos.length}</div></div>
     <div class="kpi"><div class="et">🏦 Por banco</div><div class="val">${banco}</div></div>
@@ -2350,6 +2371,7 @@ function formCenso(c = {}) {
     <div class="campo ancho"><label>Dirección</label><input id="c-dir" value="${esc(c.direccion || '')}"></div>
     <div class="campo"><label>Población</label><input id="c-pob" value="${esc(c.poblacion || 'MURO')}"></div>
     <div class="campo"><label class="chk"><input type="checkbox" id="c-nino" ${c.nino ? 'checked' : ''}> Es niño</label></div>
+    <div class="campo ancho"><label>¿Su cuota va con la de otro socio? <span class="nota">(acompañante: hijo, pareja…)</span></label><select id="c-tit"><option value="">— No, paga la suya —</option>${S.censo.filter((x) => x.num !== c.num && !x.titular_num && !x.baja).map((x) => `<option value="${x.num}" ${c.titular_num === x.num ? 'selected' : ''}>${x.num} · ${esc(x.nombre)}</option>`).join('')}</select></div>
     <div class="campo ancho"><label>Domiciliado (paga por banco)</label><select id="c-soc"><option value="">— No, paga en metálico —</option>${opts}</select></div>
     <div class="campo ancho"><label>Notas</label><textarea id="c-notas" rows="2">${esc(c.notas || '')}</textarea></div>
   </div>`;
@@ -2363,7 +2385,9 @@ ACC.verCenso = (el) => {
       <div class="nota">Nº ${c.antiguedad ?? '—'} por antigüedad${c.nino ? ' · niño' : ''}${c.baja ? ' · <b>de baja</b>' : ''}</div></div></div>
     <dl class="fc-datos"><dt>DNI</dt><dd class="mono">${esc(c.dni || '—')}</dd><dt>Dirección</dt><dd>${esc(c.direccion || '—')}</dd>
       <dt>Población</dt><dd>${esc(c.poblacion || '—')}</dd><dt>Teléfono</dt><dd class="mono">${esc(c.telefono || '—')}</dd>
-      <dt>Pago</dt><dd>${pg === 'banco' ? `🏦 Banco (domiciliado nº ${s.num})` : '💶 Metálico'}${s && !s.activo ? ' · domiciliación de baja' : ''}</dd>
+      ${titularDe(c) ? `<dt>Va con</dt><dd><a href="#" data-acc="verCenso" data-num="${titularDe(c).num}">👥 ${esc(titularDe(c).nombre)} (nº ${titularDe(c).num})</a> · su cuota va con la de él</dd>` : ''}
+      ${acompDe(c).length ? `<dt>Acompañantes</dt><dd>${acompDe(c).map((x) => `<a href="#" data-acc="verCenso" data-num="${x.num}">${esc(x.nombre)} (nº ${x.num})</a>`).join('<br>')}</dd>` : ''}
+      <dt>Pago</dt><dd>${pg === 'banco' ? `🏦 Banco${titularDe(c) ? ' (con su titular)' : s ? ` (domiciliado nº ${s.num})` : ''}` : '💶 Metálico'}${s && !s.activo ? ' · domiciliación de baja' : ''}</dd>
       ${c.notas ? `<dt>Notas</dt><dd>${esc(c.notas)}</dd>` : ''}</dl>
     <div class="acciones" style="justify-content:flex-start">
       ${t ? `<a class="btn gris" href="tel:${t}">📞 Llamar</a>` : ''}
@@ -2388,7 +2412,9 @@ ACC.guardarCenso = async (b) => {
   if (nuevo && S.censo.some((c) => c.num === num)) return aviso(`El nº ${num} ya lo tiene ${S.censo.find((c) => c.num === num).nombre}.`, true);
   const fila = { num, antiguedad: Number(val('c-ant')) || null, nombre, dni: val('c-dni').toUpperCase() || null, telefono: val('c-tel') || null,
     direccion: val('c-dir').toUpperCase() || null, poblacion: val('c-pob').toUpperCase() || null, nino: $('#c-nino').checked,
-    socio_num: Number(val('c-soc')) || null, notas: val('c-notas') || null };
+    socio_num: Number(val('c-soc')) || null, notas: val('c-notas') || null, titular_num: Number(val('c-tit')) || null };
+  if (nuevo) fila.alta_temporada = activa()?.nombre || null;
+  if (fila.titular_num === num) return aviso('No puede ir con él mismo.', true);
   b.disabled = true;
   const r = nuevo ? await sb.from('censo').insert(fila) : await sb.from('censo').update(fila).eq('num', num);
   b.disabled = false;
@@ -2406,10 +2432,11 @@ ACC.bajaCenso = async (b) => {
   c.baja = v; cerrarModal(); pintar(); aviso(v ? 'Dado de baja.' : 'Vuelve a estar de alta.');
 };
 ACC.imprimirCenso = () => {
-  const lista = filasCenso();
-  imprimir(`<div class="doc"><h1>LISTA DE SOCIOS</h1><div class="sub">${esc(S.config.nombre_pena || 'Peña Valencianista de Muro')} · ${new Date().toLocaleDateString('es-ES')} · ${lista.length} socios</div>
+  const lista = ordenFamilias(filasCenso());
+  imprimir(`<style>tr.nuevo td{background:#fff2cc;font-weight:700}tr.fam td:first-child{border-left:4px solid #f39200}</style><div class="doc"><h1>LISTA DE SOCIOS</h1><div class="sub">${esc(S.config.nombre_pena || 'Peña Valencianista de Muro')} · ${new Date().toLocaleDateString('es-ES')} · ${lista.length} socios</div>
     <table><thead><tr><th>Nº</th><th>Antig.</th><th>Nombre y apellidos</th><th>DNI</th><th>Dirección</th><th>Teléfono</th><th>Población</th><th>Pago</th></tr></thead><tbody>
-    ${lista.map((c) => `<tr><td>${c.num}</td><td>${c.antiguedad ?? ''}</td><td>${esc(c.nombre)}${c.nino ? ' (niño)' : ''}</td><td>${esc(c.dni || '')}</td><td>${esc(c.direccion || '')}</td><td>${esc(c.telefono || '')}</td><td>${esc(c.poblacion || '')}</td><td>${pagoCenso(c) === 'banco' ? 'Banco' : 'Metálico'}</td></tr>`).join('')}</tbody></table></div>`);
+    ${lista.map((c) => `<tr class="${esNuevo(c) ? 'nuevo' : ''} ${familiaDe(c).length > 1 ? 'fam' : ''}"><td>${c.num}</td><td>${c.antiguedad ?? ''}</td><td>${esc(c.nombre)}${c.nino ? ' (niño)' : ''}${esNuevo(c) ? ' · NUEVO' : ''}${titularDe(c) ? ` · va con nº ${titularDe(c).num}` : ''}</td><td>${esc(c.dni || '')}</td><td>${esc(c.direccion || '')}</td><td>${esc(c.telefono || '')}</td><td>${esc(c.poblacion || '')}</td><td>${pagoCenso(c) === 'banco' ? 'Banco' : 'Metálico'}</td></tr>`).join('')}</tbody></table>
+    <p style="font-size:11px">Fondo amarillo = socio nuevo esta temporada (${esc(activa()?.nombre || '')}). Raya naranja = van juntos (titular y acompañantes).</p></div>`);
 };
 
 // ======================================================================= HERRAMIENTAS SOLO DEL ADMINISTRADOR
@@ -2445,7 +2472,7 @@ function problemasDatos() {
   for (const c of vivos) {
     const l = letraDni(c.dni);
     if (!c.nino && l && l !== 'ok') out.push({ tipo: 'DNI', txt: `DNI ${c.dni}: ${l}`, c });
-    if (!c.nino && !c.telefono) out.push({ tipo: 'Teléfono', txt: 'Sin teléfono', c });
+    if (!c.nino && !c.telefono && !c.titular_num) out.push({ tipo: 'Teléfono', txt: 'Sin teléfono', c });
     else if (c.telefono && !esMovil(c.telefono) && !c.nino) out.push({ tipo: 'Teléfono', txt: `${c.telefono} no es un móvil (no sirve para WhatsApp)`, c });
   }
   const porDni = {}, porNom = {};
@@ -3002,6 +3029,8 @@ setInterval(async () => {
 S.pagosMet = S.pagosMet || []; S.bloqueosCenso = S.bloqueosCenso || new Set();
 const pagoMetDe = (num, temp = activa()?.nombre) => S.pagosMet.find((p) => p.censo_num === num && p.temporada === temp) || null;
 function estadoCuotaCenso(c) {
+  const tit = titularDe(c);
+  if (tit) return { ...estadoCuotaCenso(tit), incluido: tit };
   if (pagoCenso(c) === 'banco') {
     const cu = S.cuotas.find((x) => x.socio_num === c.socio_num && x.temporada === activa()?.nombre);
     return { banco: true, cuota: cu, pagada: !!cu && ['Cobrado', 'Pagado en mano', 'No paga'].includes(cu.estado) };
@@ -3011,6 +3040,7 @@ function estadoCuotaCenso(c) {
 }
 function celdaCuotaCenso(c) {
   const e = estadoCuotaCenso(c);
+  if (e.incluido) return `<span class="etq ${e.pagada ? 'e-Cobrado' : 'e-Pendiente'}" title="Su cuota va con la de ${esc(e.incluido.nombre)}">${e.pagada ? '✓' : '⏳'} con nº ${e.incluido.num}</span>`;
   if (e.banco) return e.cuota ? etq(e.cuota.estado) : '<span class="nota">sin cuota</span>';
   if (e.pago) return `<span class="etq e-Cobrado">✓ Pagada ${new Date(e.pago.fecha).toLocaleDateString('es-ES', { day: 'numeric', month: 'numeric' })}</span>`;
   return S.admin ? `<button class="btn chico cobrar-b" data-acc="cobrarMetal" data-num="${c.num}">💶 Cobrar</button>` : '<span class="etq e-Pendiente">Pendiente</span>';
@@ -3019,7 +3049,8 @@ ACC.cobrarMetal = (b) => {
   const c = S.censo.find((x) => x.num === Number(b.dataset.num)), t = activa();
   abrirModal(`<h2>💶 Cobrar cuota en mano</h2>
     <p><b>${esc(c.nombre)}</b> · nº ${c.num} · temporada <b>${esc(t.nombre)}</b></p>
-    <div class="form"><div class="campo"><label>Importe (€)</label><input id="pm-imp" type="number" step="0.01" min="0" inputmode="decimal" value="${Number(t.precio || 45)}"></div>
+    ${acompDe(c).length ? `<p class="nota">Incluye a sus ${acompDe(c).length} acompañante(s): ${acompDe(c).map((x) => esc(x.nombre)).join(', ')}.</p>` : ''}
+    <div class="form"><div class="campo"><label>Importe (€)</label><input id="pm-imp" type="number" step="0.01" min="0" inputmode="decimal" value="${Number(t.precio || 45) * (1 + acompDe(c).length)}"></div>
       <div class="campo"><label>Fecha</label><input id="pm-fecha" type="date" value="${hoyIso()}"></div>
       <div class="campo ancho"><label class="chk"><input type="checkbox" id="pm-caja" checked> Apuntar el dinero en la Caja</label></div>
       <div class="campo ancho"><label>Nota (opcional)</label><input id="pm-nota" placeholder="Ej.: pagado en el bar"></div></div>
@@ -3073,6 +3104,7 @@ ACC.reciboMetalWa = (b) => {
 };
 function bloqueCuotaFicha(c) {
   const e = estadoCuotaCenso(c), t = activa();
+  if (e.incluido) return `<div class="cuota-f ${e.pagada ? 'ok' : 'pend'}"><b>Cuota ${esc(t.nombre)}:</b> va incluida con la de <b>${esc(e.incluido.nombre)}</b> (nº ${e.incluido.num}) · ${e.pagada ? '<span class="etq e-Cobrado">✓ Pagada</span>' : '<span class="etq e-Pendiente">⏳ Sin pagar</span>'}</div>`;
   if (e.banco) return `<div class="cuota-f"><b>Cuota ${esc(t.nombre)}:</b> ${e.cuota ? etq(e.cuota.estado) : 'sin cuota'} <span class="nota">(por banco)</span></div>`;
   if (e.pago) return `<div class="cuota-f ok"><b>Cuota ${esc(t.nombre)}:</b> <span class="etq e-Cobrado">✓ Pagada en mano</span> el ${fecha(e.pago.fecha)} · ${eur(e.pago.importe)}
     <div class="acciones" style="justify-content:flex-start;margin-top:6px"><button class="btn gris chico" data-acc="reciboMetal" data-num="${c.num}">🧾 Recibo</button>
@@ -3134,4 +3166,89 @@ ACC.bloqueoMiPenaCenso = async (b) => {
   if (bl) { const r = await sb.from('mipena_bloqueo_censo').delete().eq('censo_num', num); if (fallo(r.error)) return; S.bloqueosCenso.delete(num); }
   else { const r = await sb.from('mipena_bloqueo_censo').insert({ censo_num: num }); if (fallo(r.error)) return; await sb.from('enlaces_socio').delete().eq('censo_num', num).eq('vista', false); S.bloqueosCenso.add(num); }
   cerrarModal(); pintar(); aviso(bl ? 'Mi peña activada.' : 'Mi peña desactivada.');
+};
+
+// Acompañantes de una solicitud de alta (nuevo formato: lista; antiguo: texto, uno por línea)
+function acompAlta(a) {
+  const v = a?.acompanantes; if (!v) return [];
+  try { const j = JSON.parse(v); if (Array.isArray(j)) return j.filter((x) => x && x.nombre); } catch { /* texto */ }
+  return String(v).split(/\n|,/).map((x) => x.trim()).filter(Boolean).map((nombre) => ({ nombre }));
+}
+
+// ======================================================================= VAN JUNTOS (titular + acompañantes) Y SOCIOS NUEVOS
+const esNuevo = (c) => !!c?.alta_temporada && c.alta_temporada === activa()?.nombre;
+function familiaDe(c) {
+  if (!c) return [];
+  const raiz = titularDe(c) || c;
+  return [raiz, ...acompDe(raiz)];
+}
+function ordenFamilias(lista) {
+  const en = new Set(lista.map((c) => c.num)), out = [], vistos = new Set();
+  for (const c of lista) {
+    if (vistos.has(c.num)) continue;
+    const t = titularDe(c);
+    if (t && en.has(t.num) && !vistos.has(t.num)) continue; // saldrá detrás de su titular
+    out.push(c); vistos.add(c.num);
+    for (const a of acompDe(c)) if (en.has(a.num) && !vistos.has(a.num)) { out.push(a); vistos.add(a.num); }
+  }
+  for (const c of lista) if (!vistos.has(c.num)) out.push(c);
+  return out;
+}
+const colorFamilia = (n) => `hsl(${(n * 137) % 360} 70% 55%)`;
+function mismaPersona(a, b) {
+  const x = normTxt(a).split(/\s+/).filter(Boolean), y = normTxt(b).split(/\s+/).filter(Boolean);
+  if (x.join(' ') === y.join(' ')) return true;
+  return x.length >= 2 && y.length >= 2 && x.slice(-2).join(' ') === y.slice(-2).join(' ') && x[0] === y[0];
+}
+const grupoDePersona = (nombre) => S.grupos.find((g) => (g.personas || []).some((n) => mismaPersona(n, nombre)))?.num ?? null;
+function panelFamiliasGrupo(g) {
+  const familias = S.censo.filter((c) => !c.baja && !c.titular_num && acompDe(c).length).map((c) => familiaDe(c));
+  if (!familias.length) return '';
+  const filas = familias.map((fam) => {
+    const gs = fam.map((c) => grupoDePersona(c.nombre));
+    const enEste = gs.filter((x) => x === g.num).length;
+    const partida = new Set(gs.map((x) => x ?? 'sin')).size > 1;
+    if (!enEste && !partida && gs[0] !== null) return '';
+    return `<div class="fam-g ${enEste === fam.length ? 'ok' : partida ? 'mal' : ''}" style="--fam:${colorFamilia(fam[0].num)}">
+      <div>${fam.map((c, i) => `<b>${esc(c.nombre)}</b> <span class="nota">${gs[i] ? 'grupo ' + gs[i] : 'sin grupo'}</span>`).join('<br>')}</div>
+      ${enEste === fam.length ? '<span class="ok">✓ juntos aquí</span>' : `<button class="btn chico" data-acc="addFamiliaGrupo" data-num="${fam[0].num}">+ Añadir ${enEste ? 'los que faltan' : 'a este grupo'}</button>`}</div>`;
+  }).join('');
+  return filas ? `<div class="fam-panel"><h3>👥 Van juntos</h3><p class="nota">Socios que se apuntaron con acompañantes. Si están en grupos distintos sale en rojo.</p>${filas}</div>` : '';
+}
+let ExcelJSmod = null;
+async function cargarExcelJS() {
+  if (window.ExcelJS) return window.ExcelJS;
+  if (!ExcelJSmod) ExcelJSmod = new Promise((ok, ko) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js'; sc.onload = () => ok(window.ExcelJS); sc.onerror = () => ko(new Error('No se pudo cargar el generador de Excel')); document.head.appendChild(sc); });
+  return ExcelJSmod;
+}
+ACC.excelCenso = async (b) => {
+  b.disabled = true;
+  try {
+    const EJ = await cargarExcelJS();
+    const wb = new EJ.Workbook(), ws = wb.addWorksheet('Lista de socios', { views: [{ state: 'frozen', ySplit: 1 }] });
+    const t = activa()?.nombre || '';
+    ws.columns = [
+      { header: 'Nº', key: 'num', width: 6 }, { header: 'Antig.', key: 'ant', width: 7 }, { header: 'Nombre y apellidos', key: 'nom', width: 34 },
+      { header: 'Nuevo', key: 'nuevo', width: 14 }, { header: 'Va con', key: 'con', width: 30 }, { header: 'DNI', key: 'dni', width: 13 },
+      { header: 'Dirección', key: 'dir', width: 28 }, { header: 'Población', key: 'pob', width: 16 }, { header: 'Teléfono', key: 'tel', width: 14 },
+      { header: 'Niño', key: 'nino', width: 6 }, { header: 'Pago', key: 'pago', width: 10 }, { header: `Cuota ${t}`, key: 'cuota', width: 16 }, { header: 'Notas', key: 'notas', width: 30 },
+    ];
+    const cab = ws.getRow(1);
+    cab.eachCell((c) => { c.font = { bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF111111' } }; });
+    const lista = ordenFamilias(filasCenso());
+    for (const c of lista) {
+      const e = estadoCuotaCenso(c), tit = titularDe(c), fam = familiaDe(c);
+      const row = ws.addRow({ num: c.num, ant: c.antiguedad ?? '', nom: c.nombre, nuevo: esNuevo(c) ? 'NUEVO ' + c.alta_temporada : '', con: tit ? `nº ${tit.num} · ${tit.nombre}` : fam.length > 1 ? `+${fam.length - 1} acompañante(s)` : '',
+        dni: c.dni || '', dir: c.direccion || '', pob: c.poblacion || '', tel: c.telefono || '', nino: c.nino ? 'Sí' : '', pago: pagoCenso(c) === 'banco' ? 'Banco' : 'Metálico',
+        cuota: e.incluido ? `Con nº ${e.incluido.num}` : e.pagada ? 'Pagada' : 'Pendiente', notas: c.notas || '' });
+      if (esNuevo(c)) row.eachCell({ includeEmpty: true }, (x) => { x.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF2CC' } }; x.font = { bold: true }; });
+      if (fam.length > 1) row.getCell(1).border = { left: { style: 'thick', color: { argb: 'FFF39200' } } };
+    }
+    ws.addRow([]);
+    ws.addRow(['', '', `Fondo amarillo = nuevo esta temporada (${t}). Raya naranja = van juntos.`]).getCell(3).font = { italic: true, color: { argb: 'FF777777' } };
+    const buf = await wb.xlsx.writeBuffer();
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    a.download = `Lista_socios_${hoyIso()}.xlsx`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  } catch (e) { aviso('No se ha podido crear el Excel: ' + (e.message || e), true); }
+  b.disabled = false;
 };

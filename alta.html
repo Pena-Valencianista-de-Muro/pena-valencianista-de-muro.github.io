@@ -56,7 +56,11 @@
     .portada-txt b { font-size: 21px; }
     .portada-txt span { font-size: 14px; opacity: .92; }
     @media (max-width: 480px) { .fila { grid-template-columns: 1fr; } }
-  </style>
+    .acomp{border:1px solid #eadfcd;background:#fffaf2;border-radius:14px;padding:12px;margin-bottom:10px}
+  .acomp-t{font-weight:700;margin-bottom:4px}
+  .chk-n{display:flex;align-items:center;gap:8px;margin-top:30px;font-weight:500}
+  .chk-n input{width:auto;margin:0}
+</style>
 </head>
 <body>
 <header><img src="escudo.png" alt=""><div><h1 id="t-pena">Peña Valencianista de Muro</h1><small>HAZTE SOCIO</small></div></header>
@@ -84,8 +88,9 @@
       <label for="personas">Número de personas (tú incluido) *</label>
       <select id="personas"></select>
       <div id="bloque-acomp" class="oculto">
-        <label for="acompanantes">Nombre y apellidos de las demás personas <small>(una por línea)</small></label>
-        <textarea id="acompanantes" rows="3"></textarea>
+        <p style="margin:14px 0 4px;font-weight:700">¿Quién viene contigo?</p>
+        <p style="margin:0 0 8px;font-size:13px;color:#666">Cada persona será socia de la peña con su propio número. Su cuota va junto con la tuya.</p>
+        <div id="acomp-lista"></div>
       </div>
       <p id="t-total" style="font-weight:700;margin:12px 0 0"></p>
     </div>
@@ -150,7 +155,15 @@
 
   // personas
   for (let i = 1; i <= 10; i++) $('#personas').insertAdjacentHTML('beforeend', `<option value="${i}">${i} ${i === 1 ? 'persona' : 'personas'}</option>`);
-  const total = () => { const n = Number($('#personas').value); $('#t-total').textContent = `Total cada temporada: ${eur(n * precio)}`; $('#bloque-acomp').classList.toggle('oculto', n < 2); };
+  const total = () => {
+    const n = Number($('#personas').value); $('#t-total').textContent = `Total cada temporada: ${eur(n * precio)}`; $('#bloque-acomp').classList.toggle('oculto', n < 2);
+    const lista = $('#acomp-lista'), ya = lista.querySelectorAll('.acomp').length;
+    for (let i = ya; i < n - 1; i++) lista.insertAdjacentHTML('beforeend', `<div class="acomp"><div class="acomp-t">👤 Persona ${i + 2}</div>
+      <label>Nombre y apellidos *</label><input class="ac-nom" autocomplete="off">
+      <div class="fila"><div><label>DNI <small>(si tiene)</small></label><input class="ac-dni" autocomplete="off" style="text-transform:uppercase"></div>
+      <div><label class="chk-n"><input type="checkbox" class="ac-nino"> Es menor de edad</label></div></div></div>`);
+    [...lista.querySelectorAll('.acomp')].forEach((el, i) => el.classList.toggle('oculto', i >= n - 1));
+  };
   $('#personas').addEventListener('change', total);
 
   // firma
@@ -185,13 +198,18 @@
     if (v('nombre').split(/\s+/).length < 2) return error('Escribe tu nombre y apellidos.');
     if (v('telefono').replace(/\D/g, '').length < 9) return error('Escribe tu teléfono móvil.');
     if (dniValido(v('dni')) !== true) return error(dniValido(v('dni')) || 'Escribe tu DNI.');
+    const acomp = [...document.querySelectorAll('.acomp:not(.oculto)')].map((el) => ({ nombre: el.querySelector('.ac-nom').value.trim(), dni: el.querySelector('.ac-dni').value.trim().toUpperCase(), nino: el.querySelector('.ac-nino').checked }));
+    for (const [i, a] of acomp.entries()) {
+      if (a.nombre.split(/\s+/).length < 2) return error(`Escribe el nombre y apellidos de la persona ${i + 2}.`);
+      if (a.dni && dniValido(a.dni) !== true) return error(`Persona ${i + 2}: ${dniValido(a.dni)}`);
+    }
     if (!ibanValido(v('iban'))) return error('El IBAN no es correcto. Revísalo.');
     if (!$('#acepta').checked) return error('Marca la casilla para aceptar las condiciones.');
     if (trazos < 15) return error('Falta tu firma en el recuadro.');
     const b = $('#enviar'); b.disabled = true; b.textContent = 'Enviando…';
     try {
       const r = await llamar({ accion: 'enviar', nombre: v('nombre'), telefono: v('telefono'), dni: v('dni'), email: v('email'), direccion: v('direccion'), poblacion: v('poblacion'),
-        personas: Number(v('personas')), acompanantes: v('acompanantes'), iban: v('iban'), titular: v('titular'), acepta: true, firma: firmaPng() });
+        personas: Number(v('personas')), acompanantes: acomp, iban: v('iban'), titular: v('titular'), acepta: true, firma: firmaPng() });
       if (r.error) throw new Error(r.error);
       $('#form').classList.add('oculto'); $('#hecho').classList.remove('oculto'); window.scrollTo(0, 0);
     } catch (err) { error(err.message || 'No se ha podido enviar. Inténtalo de nuevo.'); b.disabled = false; b.textContent = 'Enviar solicitud de alta'; }

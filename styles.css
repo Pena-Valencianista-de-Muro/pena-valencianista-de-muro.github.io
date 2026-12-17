@@ -523,3 +523,21 @@ body.oscuro .ac-tile .ac-ico { background: rgba(255,255,255,.08); }
 .vmp-carga { display: grid; place-items: center; color: #888; }
 .vmp-notch { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); width: 120px; height: 24px; background: #111; border-radius: 0 0 16px 16px; z-index: 2; }
 @media (max-width: 900px) { .vmp { grid-template-columns: 1fr; } .vmp-movil { position: static; justify-self: center; } .vmp-marco { width: min(390px, 92vw); } }
+.va-con { font-size: 12px; color: var(--texto-2); margin-top: 2px; }
+.va-con b { color: var(--texto); font-weight: 600; }
+.acomp-al .fila-ac { display: grid; grid-template-columns: 2fr 1fr auto; gap: 8px; align-items: center; }
+@media (max-width: 600px) { .acomp-al .fila-ac { grid-template-columns: 1fr; } }
+.va-con { font-size: 12px; color: var(--texto-2); margin-top: 2px; }
+.va-con b { color: var(--texto); font-weight: 600; }
+.acomp-al .fila-ac { display: grid; grid-template-columns: 2fr 1fr auto; gap: 8px; align-items: center; }
+@media (max-width: 600px) { .acomp-al .fila-ac { grid-template-columns: 1fr; } }
+/* ===== Van juntos y nuevos ===== */
+tr.fila-fam td:first-child { box-shadow: inset 5px 0 0 var(--fam); }
+tr.fila-nueva td { background: #fff8dc; }
+body.oscuro tr.fila-nueva td { background: #2e2810; }
+.etq.e-nuevo { background: #ffe58a; color: #6b4e00; font-weight: 700; }
+.fam-panel { margin-top: 14px; border-top: 1px solid var(--borde); padding-top: 10px; }
+.fam-panel h3 { margin: 0 0 4px; font-size: 15px; }
+.fam-g { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 10px; margin-top: 8px; background: var(--panel-2); border-left: 5px solid var(--fam); font-size: 13px; }
+.fam-g.mal { background: var(--rojo-claro); }
+.fam-g.ok { background: var(--verde-claro); }
